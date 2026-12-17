@@ -1,0 +1,148 @@
+import {
+  ArrowDown,
+  ArrowUp,
+  ExternalLink,
+  Pencil,
+  Store,
+  Trash2,
+} from "lucide-react";
+import Image from "next/image";
+import { type MouseEvent, useCallback } from "react";
+import { Button } from "@/components/ui/button";
+import { GiftForm } from "./gift-form";
+import type { Gift, GiftDetails } from "./use-gift-list";
+
+export function GiftCard({
+  first,
+  gift,
+  last,
+  onMove,
+  onRemove,
+  onSave,
+}: {
+  first: boolean;
+  gift: Gift;
+  last: boolean;
+  onMove: (
+    gift: Gift,
+    direction: -1 | 1,
+    button: HTMLButtonElement
+  ) => Promise<void>;
+  onRemove: (gift: Gift, button: HTMLButtonElement) => Promise<void>;
+  onSave: (details: GiftDetails, id?: string) => Promise<void>;
+}) {
+  const moveUp = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      if (!first) {
+        onMove(gift, -1, event.currentTarget);
+      }
+    },
+    [first, gift, onMove]
+  );
+  const moveDown = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => {
+      if (!last) {
+        onMove(gift, 1, event.currentTarget);
+      }
+    },
+    [gift, last, onMove]
+  );
+  const remove = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) =>
+      onRemove(gift, event.currentTarget),
+    [gift, onRemove]
+  );
+
+  return (
+    <li className="flex min-w-0 flex-col rounded-3xl border bg-card p-5 text-left shadow-sm">
+      <div className="mb-4 flex items-start justify-between">
+        <Image
+          alt="Regalo navideño"
+          height={64}
+          src="/regalame.svg"
+          width={64}
+        />
+        <GiftForm gift={gift} onSave={onSave}>
+          <Button
+            aria-label={`Editar ${gift.name}`}
+            className="size-11 rounded-full bg-accent/60"
+            size="icon"
+            title={`Editar ${gift.name}`}
+            type="button"
+            variant="ghost"
+          >
+            <Pencil aria-hidden="true" className="size-5" />
+          </Button>
+        </GiftForm>
+      </div>
+      <h2 className="wrap-anywhere font-black text-xl">{gift.name}</h2>
+      {!!gift.description && (
+        <p className="wrap-anywhere mt-1 whitespace-pre-line text-muted-foreground">
+          {gift.description}
+        </p>
+      )}
+      {!!gift.store && (
+        <p className="wrap-anywhere mt-3 flex items-center gap-2 font-bold">
+          <Store aria-hidden="true" className="size-4 shrink-0" />
+          {gift.store}
+        </p>
+      )}
+      {!!gift.link && (
+        <a
+          className="mt-2 inline-flex w-fit items-center gap-2 font-extrabold text-primary hover:underline"
+          href={gift.link}
+          rel="noreferrer"
+          target="_blank"
+        >
+          Enlace de compra
+          <ExternalLink aria-hidden="true" className="size-4" />
+        </a>
+      )}
+      <div className="mt-auto flex items-center gap-1 pt-3">
+        {[
+          {
+            direction: "up",
+            disabled: first,
+            Icon: ArrowUp,
+            label: `Subir ${gift.name}`,
+            onClick: moveUp,
+          },
+          {
+            direction: "down",
+            disabled: last,
+            Icon: ArrowDown,
+            label: `Bajar ${gift.name}`,
+            onClick: moveDown,
+          },
+        ].map(({ direction, disabled, Icon, label, onClick }) => (
+          <Button
+            aria-disabled={disabled}
+            aria-label={label}
+            className="size-11 rounded-full aria-disabled:opacity-40"
+            id={`move-${gift.id}-${direction}`}
+            key={direction}
+            onClick={onClick}
+            size="icon"
+            title={label}
+            type="button"
+            variant="ghost"
+          >
+            <Icon aria-hidden="true" className="size-5" />
+          </Button>
+        ))}
+        <Button
+          aria-label={`Eliminar ${gift.name}`}
+          className="ml-auto size-11 rounded-full text-destructive hover:text-destructive"
+          id={`remove-${gift.id}`}
+          onClick={remove}
+          size="icon"
+          title={`Eliminar ${gift.name}`}
+          type="button"
+          variant="ghost"
+        >
+          <Trash2 aria-hidden="true" className="size-5" />
+        </Button>
+      </div>
+    </li>
+  );
+}

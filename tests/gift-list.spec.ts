@@ -71,6 +71,112 @@ test("permite corregir el nombre y el enlace de compra sin perder los detalles",
   );
 });
 
+test("edita un regalo con sus datos actuales y permite cancelar sin guardarlos", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addGiftButton(page).click();
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByLabel("Nombre del regalo");
+  const description = dialog.getByLabel("Descripción");
+  const store = dialog.getByLabel("Tienda");
+  const link = dialog.getByLabel("Enlace de compra");
+  await description.fill("Verde, talla M");
+  await store.fill("Bosque");
+  await link.fill("https://ejemplo.com/abrigo");
+  await saveGift(page, "Abrigo");
+
+  const edit = page.getByRole("button", { name: "Editar Abrigo" });
+  await edit.click();
+  await expect(name).toHaveValue("Abrigo");
+  await expect(description).toHaveValue("Verde, talla M");
+  await expect(store).toHaveValue("Bosque");
+  await expect(link).toHaveValue("https://ejemplo.com/abrigo");
+  await name.fill("Regalo descartado");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+
+  await edit.click();
+  await expect(name).toHaveValue("Abrigo");
+  await description.fill("Verde, talla L");
+  await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(dialog).toBeHidden();
+  const gifts = page.getByRole("listitem");
+  await expect(gifts).toHaveCount(1);
+  await expect(gifts.getByText("Verde, talla L")).toBeVisible();
+});
+
+test.describe("gestiona el orden de la lista", () => {
+  test.use({ hasTouch: true });
+
+  test("edita, reordena con teclado y toque, elimina y recupera el regalo al recargar", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await addGiftButton(page).click();
+    await page.getByLabel("Descripción").fill("Verde");
+    await saveGift(page, "Abrigo");
+    await addGiftButton(page).click();
+    await page.getByLabel("Descripción").fill("Azul");
+    await saveGift(page, "Abrigo");
+    await addGiftButton(page).click();
+    await page.getByLabel("Tienda").fill("Librería");
+    await page.getByLabel("Enlace de compra").fill("https://ejemplo.com/libro");
+    await saveGift(page, "Novela");
+    await page.getByRole("button", { name: "Editar Novela" }).click();
+    await page.getByLabel("Nombre del regalo").fill("Libro");
+    await page.getByLabel("Descripción").fill("Edición ilustrada");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    const gifts = page.getByRole("listitem");
+    const blue = gifts.filter({ hasText: "Azul" });
+    const up = blue.getByRole("button", { name: "Subir Abrigo" });
+    await up.press("Enter");
+    await expect(
+      gifts.first().getByText("Azul", { exact: true })
+    ).toBeVisible();
+    await expect(up).toBeDisabled();
+    await expect(up).toBeFocused();
+
+    await gifts
+      .filter({ hasText: "Libro" })
+      .getByRole("button", { name: "Subir Libro" })
+      .tap();
+    await expect(gifts.nth(1).getByRole("heading")).toHaveText("Libro");
+    const remove = gifts.getByRole("button", { name: "Eliminar Libro" });
+    await remove.press("Enter");
+    await expect(gifts.getByRole("heading")).toHaveText(["Abrigo", "Abrigo"]);
+    const undo = page.getByRole("button", { name: "Deshacer" });
+    await expect(undo).toBeFocused();
+    await undo.press("Enter");
+    await expect(remove).toBeFocused();
+    await expect(gifts.nth(1).getByRole("heading")).toHaveText("Libro");
+    await page.reload();
+    await expect(gifts.getByRole("heading")).toHaveText([
+      "Abrigo",
+      "Libro",
+      "Abrigo",
+    ]);
+    await expect(
+      gifts.first().getByText("Azul", { exact: true })
+    ).toBeVisible();
+    await expect(
+      gifts.last().getByText("Verde", { exact: true })
+    ).toBeVisible();
+    const restored = gifts.nth(1);
+    await expect(restored.getByText("Edición ilustrada")).toBeVisible();
+    await expect(restored.getByText("Librería")).toBeVisible();
+    await expect(restored.getByRole("link")).toHaveAttribute(
+      "href",
+      "https://ejemplo.com/libro"
+    );
+    await expect(
+      restored.getByRole("img", { name: "Regalo navideño" })
+    ).toBeVisible();
+  });
+});
+
 test("respeta los límites de texto de la lista y del regalo", async ({
   page,
 }) => {
@@ -125,6 +231,79 @@ test("al recargar recupera automáticamente la lista de este navegador", async (
   await expect(owner).toHaveValue("Luisa");
 });
 
+test("el último regalo se puede recuperar o eliminar antes de agregar otro", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addGiftButton(page).click();
+  await saveGift(page, "Libro");
+  const remove = page.getByRole("button", { name: "Eliminar Libro" });
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await remove.click();
+  await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
+  await undo.click();
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
+    "Libro"
+  );
+  await remove.click();
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await page.reload();
+  await expect(addGiftButton(page)).toBeEnabled();
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await addGiftButton(page).click();
+  await saveGift(page, "Patines");
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
+    "Patines"
+  );
+});
+
+test("limpiar mi lista pide confirmación y permite empezar de nuevo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const owner = page.getByLabel("Tu nombre");
+  await owner.fill("Luz");
+  await addGiftButton(page).click();
+  await saveGift(page, "Bicicleta");
+  await addGiftButton(page).click();
+  await saveGift(page, "Libro");
+  await page.getByRole("button", { name: "Eliminar Libro" }).click();
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await expect(undo).toBeVisible();
+
+  const options = page.getByRole("button", { name: "Opciones de la lista" });
+  const clearOption = page.getByRole("menuitem", { name: "Limpiar mi lista" });
+  const dialog = page.getByRole("dialog", { name: "¿Limpiar mi lista?" });
+  const cancel = dialog.getByRole("button", { name: "Cancelar" });
+  await options.press("Enter");
+  await expect(clearOption).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cancel).toBeFocused();
+  await cancel.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(options).toBeFocused();
+  await expect(owner).toHaveValue("Luz");
+  await expect(page.getByRole("heading", { name: "Bicicleta" })).toBeVisible();
+  await expect(undo).toBeVisible();
+
+  await options.click();
+  await clearOption.click();
+  await dialog.getByRole("button", { name: "Limpiar mi lista" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(addGiftButton(page)).toBeFocused();
+  await expect(undo).toBeHidden();
+  await page.reload();
+  await expect(addGiftButton(page)).toBeEnabled();
+  await expect(owner).toHaveValue("");
+  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
+  await addGiftButton(page).click();
+  await saveGift(page, "Patines");
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
+    "Patines"
+  );
+});
+
 async function fillGifts(page: Page, count: number) {
   for (let index = 1; index <= count; index += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: Hay que cerrar el formulario antes de abrir el siguiente.
@@ -165,7 +344,7 @@ test("si falla el guardado, avisa y permite seguir con la lista en pantalla", as
   await expect(page.getByRole("heading", { name: "Libro" })).toBeVisible();
 });
 
-test("impide agregar el regalo 31 y conserva la edición al llegar al límite", async ({
+test("al llegar al límite permite editar y agregar otro regalo si se libera un lugar", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -190,6 +369,15 @@ test("impide agregar el regalo 31 y conserva la edición al llegar al límite", 
   await expect(gifts).toHaveCount(30);
   await expect(gifts.last().getByRole("heading")).toHaveText("Libro");
   await expect(addGiftButton(page)).toBeDisabled();
+  await gifts.last().getByRole("button", { name: "Eliminar Libro" }).click();
+  await expect(gifts).toHaveCount(29);
+  await expect(addGiftButton(page)).toBeEnabled();
+  await addGiftButton(page).click();
+  await saveGift(page, "Patines");
+  await expect(gifts).toHaveCount(30);
+  await expect(gifts.last().getByRole("heading")).toHaveText("Patines");
+  await expect(addGiftButton(page)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Deshacer" })).toBeDisabled();
 });
 
 test("una segunda pestaña conserva los regalos y el nombre guardados desde la otra", async ({

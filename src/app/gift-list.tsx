@@ -1,24 +1,104 @@
 "use client";
 
-import {
-  ExternalLink,
-  LockKeyhole,
-  Pencil,
-  Plus,
-  Store,
-  UserRound,
-} from "lucide-react";
+import { LockKeyhole, Plus, Undo2, UserRound } from "lucide-react";
 import Image from "next/image";
-import { type ChangeEvent, useCallback } from "react";
+import {
+  type ChangeEvent,
+  type MouseEvent,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/ui/button";
+import { GiftCard } from "./gift-card";
 import { GiftForm } from "./gift-form";
-import { giftLimit, useGiftList } from "./use-gift-list";
+import { GiftListOptions } from "./gift-list-options";
+import {
+  type Gift,
+  giftLimit,
+  type RemovedGift,
+  useGiftList,
+} from "./use-gift-list";
 
 export function GiftList() {
-  const { failed, list, loading, saveGift, saveOwner } = useGiftList();
+  const {
+    clearList,
+    failed,
+    list,
+    loading,
+    moveGift,
+    removeGift,
+    restoreGift,
+    saveGift,
+    saveOwner,
+  } = useGiftList();
+  const [announcement, setAnnouncement] = useState("");
+  const [focus, setFocus] = useState<
+    { from: HTMLButtonElement; id: string } | undefined
+  >(undefined);
+  const [removed, setRemoved] = useState<RemovedGift>();
+  const addButton = useRef<HTMLButtonElement>(null);
   const { gifts, owner } = list;
   const full = gifts.length >= giftLimit;
   const empty = gifts.length === 0;
+
+  useLayoutEffect(() => {
+    if (
+      focus &&
+      (document.activeElement === focus.from ||
+        document.activeElement === document.body)
+    ) {
+      document.getElementById(focus.id)?.focus();
+    }
+  }, [focus]);
+
+  const move = useCallback(
+    async (gift: Gift, direction: -1 | 1, button: HTMLButtonElement) => {
+      const wasFocused = document.activeElement === button;
+      const { before, gifts: ordered } = await moveGift(gift.id, direction);
+      const position = ordered.findIndex(({ id }) => id === gift.id) + 1;
+      if (position && ordered !== before) {
+        setAnnouncement(
+          `${gift.name}, posición ${position} de ${ordered.length}.`
+        );
+      }
+      if (wasFocused) {
+        setFocus({ from: button, id: button.id });
+      }
+    },
+    [moveGift]
+  );
+
+  const remove = useCallback(
+    async (gift: Gift, button: HTMLButtonElement) => {
+      const deletion = await removeGift(gift.id);
+      if (deletion) {
+        setRemoved(deletion);
+        setAnnouncement(`Eliminaste ${deletion.gift.name}.`);
+        setFocus({ from: button, id: "undo-gift" });
+      }
+    },
+    [removeGift]
+  );
+
+  const undo = useCallback(
+    async (event: MouseEvent<HTMLButtonElement>) => {
+      const button = event.currentTarget;
+      if (removed && (await restoreGift(removed))) {
+        setRemoved((current) => (current === removed ? undefined : current));
+        setAnnouncement(`Recuperaste ${removed.gift.name}.`);
+        setFocus({ from: button, id: `remove-${removed.gift.id}` });
+      }
+    },
+    [removed, restoreGift]
+  );
+
+  const clear = useCallback(async () => {
+    await clearList();
+    setRemoved(undefined);
+    setAnnouncement("Limpiaste tu lista.");
+  }, [clearList]);
 
   const changeOwner = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -29,6 +109,9 @@ export function GiftList() {
 
   return (
     <main className="flex flex-1 flex-col items-center py-6 text-center">
+      <p className="sr-only" role="status">
+        {announcement}
+      </p>
       {!!failed && (
         <p
           className="sticky top-2 z-10 mb-4 max-w-lg rounded-2xl border border-destructive bg-card px-5 py-3 font-bold text-destructive shadow-sm"
@@ -84,6 +167,7 @@ export function GiftList() {
             <Button
               className="h-14 w-full rounded-full font-black text-lg shadow-[0_4px_0_#8a211d] has-[>svg]:px-8 motion-safe:active:translate-y-0.5 motion-safe:hover:-translate-y-0.5 sm:w-auto"
               disabled={loading || full}
+              ref={addButton}
               type="button"
             >
               <Plus aria-hidden="true" className="size-6" strokeWidth={3} />
@@ -97,66 +181,53 @@ export function GiftList() {
             editándolos.
           </p>
         )}
-        {!failed && (
-          <p className="mt-5 flex items-center justify-center gap-2 font-semibold text-muted-foreground text-sm">
-            <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
-            Tu lista se guarda en este navegador.
-          </p>
-        )}
+        <div className="mt-4 flex min-h-11 items-center justify-center gap-2">
+          {!failed && (
+            <p className="flex items-center justify-center gap-2 font-semibold text-muted-foreground text-sm">
+              <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
+              Tu lista se guarda en este navegador.
+            </p>
+          )}
+          <GiftListOptions
+            addButton={addButton}
+            hasList={Boolean(owner || !empty || removed)}
+            onClear={clear}
+          />
+        </div>
       </div>
       {!empty && (
         <ol className="mt-10 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {gifts.map((gift) => (
-            <li
-              className="min-w-0 rounded-3xl border bg-card p-5 text-left shadow-sm"
+          {gifts.map((gift, index) => (
+            <GiftCard
+              first={index === 0}
+              gift={gift}
               key={gift.id}
-            >
-              <div className="flex items-start justify-between">
-                <Image
-                  alt="Regalo navideño"
-                  className="mb-4"
-                  height={64}
-                  src="/regalame.svg"
-                  width={64}
-                />
-                <GiftForm gift={gift} onSave={saveGift}>
-                  <Button
-                    aria-label={`Editar ${gift.name}`}
-                    className="size-11 rounded-full bg-accent/60"
-                    size="icon"
-                    type="button"
-                    variant="ghost"
-                  >
-                    <Pencil aria-hidden="true" className="size-5" />
-                  </Button>
-                </GiftForm>
-              </div>
-              <h2 className="wrap-anywhere font-black text-xl">{gift.name}</h2>
-              {!!gift.description && (
-                <p className="wrap-anywhere mt-1 whitespace-pre-line text-muted-foreground">
-                  {gift.description}
-                </p>
-              )}
-              {!!gift.store && (
-                <p className="wrap-anywhere mt-3 flex items-center gap-2 font-bold">
-                  <Store aria-hidden="true" className="size-4 shrink-0" />
-                  {gift.store}
-                </p>
-              )}
-              {!!gift.link && (
-                <a
-                  className="mt-2 inline-flex items-center gap-2 font-extrabold text-primary hover:underline"
-                  href={gift.link}
-                  rel="noreferrer"
-                  target="_blank"
-                >
-                  Enlace de compra
-                  <ExternalLink aria-hidden="true" className="size-4" />
-                </a>
-              )}
-            </li>
+              last={index === gifts.length - 1}
+              onMove={move}
+              onRemove={remove}
+              onSave={saveGift}
+            />
           ))}
         </ol>
+      )}
+      {!!removed && (
+        <div className="sticky bottom-4 z-20 mt-5 flex w-full max-w-md items-center justify-between gap-2 rounded-2xl border bg-card py-2 pr-2 pl-4 text-left shadow-lg">
+          <p className="wrap-anywhere min-w-0 text-sm">
+            Eliminaste <strong>{removed.gift.name}</strong>.
+            {full && " La lista está llena."}
+          </p>
+          <Button
+            className="h-11 rounded-xl font-extrabold"
+            disabled={full}
+            id="undo-gift"
+            onClick={undo}
+            type="button"
+            variant="secondary"
+          >
+            <Undo2 aria-hidden="true" />
+            Deshacer
+          </Button>
+        </div>
       )}
     </main>
   );

@@ -11,6 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -103,7 +104,7 @@ export function GiftForm({
   );
 
   return (
-    <Dialog onOpenChange={changeOpen} open={open}>
+    <Dialog onOpenChange={saving ? undefined : changeOpen} open={open}>
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl sm:p-8">
         <div>
@@ -154,13 +155,29 @@ export function GiftForm({
             placeholder="https://..."
             type="url"
           />
-          <Button
-            className="mt-2 h-12 rounded-full font-extrabold text-base"
-            disabled={saving}
-            type="submit"
+          <div
+            className={gift ? "mt-2 grid gap-2 sm:grid-cols-2" : "mt-2 grid"}
           >
-            {gift ? "Guardar cambios" : "Guardar regalo"}
-          </Button>
+            {!!gift && (
+              <DialogClose asChild>
+                <Button
+                  className="h-12 rounded-full font-extrabold text-base"
+                  disabled={saving}
+                  type="button"
+                  variant="outline"
+                >
+                  Cancelar
+                </Button>
+              </DialogClose>
+            )}
+            <Button
+              className="h-12 rounded-full font-extrabold text-base"
+              disabled={saving}
+              type="submit"
+            >
+              {gift ? "Guardar cambios" : "Guardar regalo"}
+            </Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
