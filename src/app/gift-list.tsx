@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { GiftCard, removeGiftButtonId } from "./gift-card";
 import { GiftForm } from "./gift-form";
 import { GiftListOptions } from "./gift-list-options";
+import { GiftPreview } from "./gift-preview";
 import {
   type Gift,
   giftLimit,
@@ -159,6 +160,9 @@ export function GiftList() {
             <h2 className="font-black text-2xl tracking-tight sm:text-3xl">
               ¿Qué te gustaría recibir?
             </h2>
+            <p className="mt-2 font-semibold text-muted-foreground">
+              Agrega tu primer regalo para ver cómo quedará tu lista.
+            </p>
           </>
         )}
         <div className="mx-auto mt-5 flex max-w-sm flex-col items-center justify-center gap-4 sm:max-w-none sm:flex-row">
@@ -209,6 +213,7 @@ export function GiftList() {
             showClearOption={Boolean(owner || !empty || removed)}
           />
         </div>
+        {!empty && <GiftPreview gifts={gifts} owner={owner} />}
       </div>
       {!empty && (
         <ol className="mt-10 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">

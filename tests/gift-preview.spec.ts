@@ -1,0 +1,184 @@
+import { expect, type Locator, test } from "@playwright/test";
+
+test("permite previsualizar una lista firmada y cambiar de plantilla sin modificar los regalos", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const open = page.getByRole("button", { name: "Vista previa" });
+  await expect(open).toHaveCount(0);
+  await expect(
+    page.getByText("Agrega tu primer regalo", { exact: false })
+  ).toBeVisible();
+
+  await page.getByLabel("Tu nombre").fill("Luz");
+  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await page.getByLabel("Nombre del regalo").fill("Abrigo");
+  await page.getByLabel("Descripción").fill("Verde, talla M");
+  await page.getByLabel("Tienda").fill("Casa de invierno");
+  await page.getByRole("button", { name: "Guardar regalo" }).click();
+  await open.click();
+
+  const preview = page.getByRole("dialog", { name: "Vista previa" });
+  await expect(
+    preview.getByRole("heading", { name: "Mi lista de regalos navideños" })
+  ).toBeVisible();
+  await expect(preview.getByText("Con cariño, Luz")).toBeVisible();
+  await expect(preview.getByText("Regálame", { exact: true })).toBeVisible();
+  await expect(preview.getByRole("status")).toHaveCount(0);
+  await expect(preview.getByRole("img", { name: "Papá Noel" })).toBeVisible();
+  const gift = preview.getByRole("listitem");
+  const original = await gift.boundingBox();
+  await preview.getByRole("button", { name: "Bosque" }).click();
+  await expect(preview.getByRole("img", { name: "Reno" })).toBeVisible();
+  await preview.getByRole("button", { name: "Nochebuena" }).click();
+  await expect(
+    preview.getByRole("img", { name: "Muñeco de nieve" })
+  ).toBeVisible();
+  await expect(
+    preview.getByRole("button", { name: "Nochebuena", pressed: true })
+  ).toBeVisible();
+  expect(await gift.boundingBox()).toEqual(original);
+  await expect(
+    gift.getByRole("img", { name: "Regalo navideño" })
+  ).toBeVisible();
+  await expect(gift.getByRole("heading", { name: "Abrigo" })).toBeVisible();
+  await expect(gift.getByText("Verde, talla M")).toBeVisible();
+  await expect(gift.getByText("Casa de invierno")).toBeVisible();
+  await preview.getByRole("button", { name: "Volver al editor" }).click();
+  await expect(preview).toBeHidden();
+  await expect(open).toBeFocused();
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
+    "Abrigo"
+  );
+});
+
+async function expectReadablePage(paper: Locator, names: string[]) {
+  await expect(paper.getByRole("listitem").getByRole("heading")).toHaveText(
+    names
+  );
+  const pageBounds = await paper.boundingBox();
+  expect(pageBounds?.width).toBeCloseTo((pageBounds?.height ?? 0) * 0.8, 0);
+
+  const layout = await paper.getByRole("listitem").evaluateAll((cards) => {
+    const rows = new Map<number, number>();
+    const clipped: (string | null)[] = [];
+    for (const card of cards) {
+      const bounds = card.getBoundingClientRect();
+      const image = card.querySelector("img")?.getBoundingClientRect();
+      rows.set(bounds.top, (rows.get(bounds.top) ?? 0) + 1);
+      for (const text of card.querySelectorAll("h3, p")) {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const letters = range.getBoundingClientRect();
+        const overlapsPhoto =
+          image && letters.top < image.bottom && letters.left < image.right;
+        if (
+          letters.bottom > bounds.bottom ||
+          letters.right > bounds.right ||
+          overlapsPhoto
+        ) {
+          clipped.push(text.textContent);
+        }
+      }
+    }
+    return { clipped, rows: [...rows.values()] };
+  });
+  expect(layout.clipped).toEqual([]);
+  const expectedRows = [[], [1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2]];
+  expect(layout.rows).toEqual(expectedRows[names.length]);
+}
+
+test("pagina de uno a treinta regalos y conserva las fotos y los textos completos", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+
+  const open = page.getByRole("button", { name: "Vista previa" });
+  const add = page.getByRole("button", { name: "Agregar manualmente" });
+  const preview = page.getByRole("dialog", { name: "Vista previa" });
+  const paper = preview.getByRole("article", { name: "Copia de la lista" });
+  const next = preview.getByRole("button", { name: "Página siguiente" });
+  const previous = preview.getByRole("button", { name: "Página anterior" });
+  const pageNumber = preview.getByRole("status");
+  const description = "W".repeat(100);
+  const store = "W".repeat(30);
+  const names: string[] = [];
+
+  for (let number = 1; number <= 30; number += 1) {
+    const hasPhoto = number === 1 || number === 30;
+    const name = hasPhoto ? `${number}`.padEnd(60, "W") : `Regalo ${number}`;
+    names.push(name);
+    // biome-ignore lint/performance/noAwaitInLoops: Cada regalo se guarda antes de abrir el siguiente formulario.
+    await add.click();
+    const form = page.getByRole("dialog");
+    await form.getByLabel("Nombre del regalo").fill(name);
+    if (hasPhoto) {
+      const dimensions =
+        number === 1 ? 'width="600" height="300"' : 'width="300" height="600"';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${dimensions}><rect width="100%" height="100%" fill="green"/></svg>`;
+      await form.getByLabel("Descripción").fill(description);
+      await form.getByLabel("Tienda").fill(store);
+      await form.getByLabel("Subir foto").setInputFiles({
+        buffer: Buffer.from(svg),
+        mimeType: "image/svg+xml",
+        name: "regalo.svg",
+      });
+      await expect(
+        form.getByRole("img", { name: "Foto del regalo" })
+      ).toBeVisible();
+    }
+    await form.getByRole("button", { name: "Guardar regalo" }).click();
+    await expect(form).toBeHidden();
+
+    if (![1, 2, 5, 6, 7, 30].includes(number)) {
+      continue;
+    }
+    await open.click();
+    await expectReadablePage(paper, names.slice(0, 6));
+    await expect(paper.getByText("Con cariño,", { exact: false })).toHaveCount(
+      0
+    );
+    if (number > 6) {
+      const total = number === 7 ? 2 : 5;
+      await expect(pageNumber).toHaveText(`Página 1 de ${total}`);
+      await expect(previous).toBeDisabled();
+      for (let index = 1; index < total; index += 1) {
+        // biome-ignore lint/performance/noAwaitInLoops: La navegación recorre las páginas en orden.
+        await next.click();
+        await expect(pageNumber).toHaveText(`Página ${index + 1} de ${total}`);
+        await expect(
+          paper.getByText(`${index + 1} / ${total}`, { exact: true })
+        ).toBeVisible();
+        await expectReadablePage(
+          paper,
+          names.slice(index * 6, (index + 1) * 6)
+        );
+      }
+      await expect(next).toBeDisabled();
+      if (number === 7) {
+        await previous.click();
+        await expectReadablePage(paper, names.slice(0, 6));
+      }
+    }
+
+    if (number === 6 || number === 30) {
+      const photo = paper.getByRole("img", { name: "Foto del regalo" });
+      await expect(photo).toHaveCSS("object-fit", "contain");
+      const ratio = await photo.evaluate(async (image: HTMLImageElement) => {
+        await image.decode();
+        return image.naturalWidth / image.naturalHeight;
+      });
+      expect(ratio).toBe(number === 6 ? 2 : 0.5);
+      await expect(paper.getByText(description, { exact: true })).toBeVisible();
+      await expect(paper.getByText(store, { exact: true })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+  }
+  expect(errors).toEqual([]);
+});

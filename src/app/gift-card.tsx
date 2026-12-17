@@ -6,6 +6,7 @@ import {
   Store,
   Trash2,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import Image from "next/image";
 import { type MouseEvent, useCallback } from "react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ export function GiftCard({
   onRemove: (gift: Gift, button: HTMLButtonElement) => Promise<void>;
   onSave: (details: GiftDetails, id?: string) => Promise<void>;
 }) {
+  const reduceMotion = useReducedMotion();
   const move = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const button = event.currentTarget;
@@ -51,7 +53,12 @@ export function GiftCard({
   );
 
   return (
-    <li className="flex min-w-0 flex-col rounded-3xl border bg-card p-5 text-left shadow-sm">
+    <motion.li
+      animate={{ opacity: 1, y: 0 }}
+      className="flex min-w-0 flex-col rounded-3xl border bg-card p-5 text-left shadow-sm"
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+      transition={{ duration: 0.22 }}
+    >
       <div className="mb-4 flex items-start justify-between">
         <Image
           alt={gift.photo ? "Foto del regalo" : "Regalo navideño"}
@@ -140,6 +147,6 @@ export function GiftCard({
           <Trash2 aria-hidden="true" className="size-5" />
         </Button>
       </div>
-    </li>
+    </motion.li>
   );
 }
