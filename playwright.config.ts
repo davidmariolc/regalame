@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:4173";
+const address = "127.0.0.1:4174";
+const baseURL = `http://${address}`;
 
 export default defineConfig({
   projects: [
@@ -9,5 +10,8 @@ export default defineConfig({
   ],
   testDir: "./tests",
   use: { baseURL },
-  webServer: { command: "npm run preview", url: baseURL },
+  webServer: {
+    command: `serve out -l tcp://${address}`,
+    url: baseURL,
+  },
 });

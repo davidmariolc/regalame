@@ -28,7 +28,7 @@ Los componentes de cliente también se prerenderizan. Accede a las API del naveg
 | `npm run preview` | Sirve la exportación existente en [127.0.0.1:4173](http://127.0.0.1:4173). |
 | `npm test` | Vuelve a compilar y prueba la exportación con Playwright en móvil y escritorio. |
 
-Antes de la primera prueba, instala Chromium con `npx playwright install chromium`. Deja libre el puerto 4173 para que Playwright inicie y detenga su propio servidor de archivos.
+Antes de la primera prueba, instala Chromium con `npx playwright install chromium`. Playwright inicia y detiene su propio servidor de archivos en el puerto 4174, independiente de la vista previa.
 
 ## Publicación
 
