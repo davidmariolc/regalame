@@ -37,13 +37,19 @@ export function HowItWorks() {
           Tu lista de regalos
         </DialogTitle>
         <DialogDescription className="text-base leading-relaxed">
-          Pronto podrás reunir hasta 30 regalos en este navegador y compartir
-          una copia de tu lista sin crear una cuenta.
+          Tu lista se guarda automáticamente en este navegador. Si borras los
+          datos del sitio, puedes perderla.
         </DialogDescription>
         <ol className="list-decimal space-y-3 pl-5 font-semibold marker:font-black marker:text-primary">
-          <li>Escribe el nombre de cada regalo o pega un enlace de compra.</li>
-          <li>Elige una plantilla navideña y firma la lista si quieres.</li>
-          <li>Envía la copia a tu familia en imágenes PNG o en un PDF.</li>
+          <li>Si quieres, escribe tu nombre para firmar la lista.</li>
+          <li>
+            Elige «Agregar manualmente» y escribe el nombre del regalo. Puedes
+            incluir una descripción, la tienda y el enlace de compra.
+          </li>
+          <li>
+            Guarda hasta 30 regalos. Usa el lápiz para editar cualquiera de
+            ellos.
+          </li>
         </ol>
       </DialogContent>
     </Dialog>

@@ -1,6 +1,6 @@
 # Regálame
 
-Regálame es una aplicación en español para preparar una lista de regalos navideños. Esta primera entrega incluye la portada y la ayuda. La edición y el guardado de la lista se incorporarán en la [issue #3](https://github.com/davidmariolc/regalame/issues/3).
+Regálame es una aplicación en español para preparar una lista de regalos navideños. Puedes agregar y editar hasta 30 regalos desde la portada sin crear una cuenta. La lista se guarda automáticamente en IndexedDB en el mismo navegador y dispositivo. Borrar los datos del sitio puede eliminarla.
 
 ## Desarrollo
 

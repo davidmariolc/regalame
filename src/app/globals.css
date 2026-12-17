@@ -32,3 +32,9 @@
     cursor: pointer;
   }
 }
+
+@layer components {
+  .gift-input {
+    @apply w-full min-w-0 rounded-2xl border border-muted-foreground/70 bg-card px-4 py-3 font-semibold text-base placeholder:text-muted-foreground focus:outline-2 focus:outline-ring focus:outline-offset-2 aria-invalid:border-destructive;
+  }
+}
