@@ -12,12 +12,12 @@ import {
 
 export function GiftListOptions({
   addButton,
-  hasList,
   onClear,
+  showClearOption,
 }: {
   addButton: RefObject<HTMLButtonElement | null>;
-  hasList: boolean;
   onClear: () => Promise<void>;
+  showClearOption: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -61,7 +61,7 @@ export function GiftListOptions({
 
   return (
     <>
-      {!!hasList && (
+      {!!showClearOption && (
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger asChild>
             <Button

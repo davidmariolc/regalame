@@ -140,8 +140,8 @@ test.describe("gestiona el orden de la lista", () => {
     await expect(up).toBeFocused();
 
     await gifts
-      .filter({ hasText: "Libro" })
-      .getByRole("button", { name: "Subir Libro" })
+      .filter({ hasText: "Verde" })
+      .getByRole("button", { name: "Bajar Abrigo" })
       .tap();
     await expect(gifts.nth(1).getByRole("heading")).toHaveText("Libro");
     const remove = gifts.getByRole("button", { name: "Eliminar Libro" });
@@ -312,6 +312,37 @@ async function fillGifts(page: Page, count: number) {
   }
 }
 
+test("limpiar la lista invalida el deshacer pendiente de otra pestaña", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await addGiftButton(page).click();
+  await saveGift(page, "Bicicleta");
+  await addGiftButton(page).click();
+  await saveGift(page, "Libro");
+  const second = await context.newPage();
+  await second.goto("/");
+  await page.getByRole("button", { name: "Eliminar Libro" }).click();
+  const undo = page.getByRole("button", { name: "Deshacer" });
+  await expect(undo).toBeVisible();
+
+  await second.getByRole("button", { name: "Opciones de la lista" }).click();
+  await second.getByRole("menuitem", { name: "Limpiar mi lista" }).click();
+  const dialog = second.getByRole("dialog", { name: "¿Limpiar mi lista?" });
+  await dialog.getByRole("button", { name: "Limpiar mi lista" }).click();
+  await expect(dialog).toBeHidden();
+  await addGiftButton(second).click();
+  await saveGift(second, "Patines");
+
+  await undo.click();
+  await expect(undo).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText([
+    "Patines",
+  ]);
+});
+
 test("si falla el guardado, avisa y permite seguir con la lista en pantalla", async ({
   page,
 }) => {
@@ -372,6 +403,10 @@ test("al llegar al límite permite editar y agregar otro regalo si se libera un 
   await gifts.last().getByRole("button", { name: "Eliminar Libro" }).click();
   await expect(gifts).toHaveCount(29);
   await expect(addGiftButton(page)).toBeEnabled();
+  await page.getByRole("button", { name: "Deshacer" }).click();
+  await expect(gifts).toHaveCount(30);
+  await expect(gifts.last().getByRole("heading")).toHaveText("Libro");
+  await gifts.last().getByRole("button", { name: "Eliminar Libro" }).click();
   await addGiftButton(page).click();
   await saveGift(page, "Patines");
   await expect(gifts).toHaveCount(30);

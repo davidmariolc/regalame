@@ -11,7 +11,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { GiftCard } from "./gift-card";
+import { GiftCard, removeGiftButtonId } from "./gift-card";
 import { GiftForm } from "./gift-form";
 import { GiftListOptions } from "./gift-list-options";
 import {
@@ -56,11 +56,10 @@ export function GiftList() {
   const move = useCallback(
     async (gift: Gift, direction: -1 | 1, button: HTMLButtonElement) => {
       const wasFocused = document.activeElement === button;
-      const { before, gifts: ordered } = await moveGift(gift.id, direction);
-      const position = ordered.findIndex(({ id }) => id === gift.id) + 1;
-      if (position && ordered !== before) {
+      const result = await moveGift(gift.id, direction);
+      if (result) {
         setAnnouncement(
-          `${gift.name}, posición ${position} de ${ordered.length}.`
+          `${gift.name}, posición ${result.position} de ${result.total}.`
         );
       }
       if (wasFocused) {
@@ -85,11 +84,23 @@ export function GiftList() {
   const undo = useCallback(
     async (event: MouseEvent<HTMLButtonElement>) => {
       const button = event.currentTarget;
-      if (removed && (await restoreGift(removed))) {
-        setRemoved((current) => (current === removed ? undefined : current));
-        setAnnouncement(`Recuperaste ${removed.gift.name}.`);
-        setFocus({ from: button, id: `remove-${removed.gift.id}` });
+      if (!removed) {
+        return;
       }
+      const result = await restoreGift(removed);
+      if (result === "full") {
+        setAnnouncement("La lista está llena.");
+        setFocus({ from: button, id: "gift-list-title" });
+        return;
+      }
+      setRemoved((current) => (current === removed ? undefined : current));
+      if (result === "cleared") {
+        setAnnouncement("La lista se limpió en otra pestaña.");
+        setFocus({ from: button, id: "gift-list-title" });
+        return;
+      }
+      setAnnouncement(`Recuperaste ${removed.gift.name}.`);
+      setFocus({ from: button, id: removeGiftButtonId(removed.gift.id) });
     },
     [removed, restoreGift]
   );
@@ -122,7 +133,11 @@ export function GiftList() {
         </p>
       )}
       <div className={empty ? "my-auto w-full pb-8" : "w-full"}>
-        <h1 className="font-black text-[clamp(2rem,10.6vw,4.25rem)] leading-[1.04] tracking-[-0.045em] sm:text-[min(6.4vw,4.25rem)]">
+        <h1
+          className="font-black text-[clamp(2rem,10.6vw,4.25rem)] leading-[1.04] tracking-[-0.045em] sm:text-[min(6.4vw,4.25rem)]"
+          id="gift-list-title"
+          tabIndex={-1}
+        >
           Mi lista de{" "}
           <span className="block text-primary sm:inline">
             regalos navideños
@@ -190,8 +205,8 @@ export function GiftList() {
           )}
           <GiftListOptions
             addButton={addButton}
-            hasList={Boolean(owner || !empty || removed)}
             onClear={clear}
+            showClearOption={Boolean(owner || !empty || removed)}
           />
         </div>
       </div>
@@ -215,6 +230,8 @@ export function GiftList() {
           <p className="wrap-anywhere min-w-0 text-sm">
             Eliminaste <strong>{removed.gift.name}</strong>.
             {full && " La lista está llena."}
+            {gifts.length === giftLimit - 1 &&
+              " Queda un lugar para deshacer o agregar otro regalo."}
           </p>
           <Button
             className="h-11 rounded-xl font-extrabold"

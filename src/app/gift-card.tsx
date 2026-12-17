@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import { GiftForm } from "./gift-form";
 import type { Gift, GiftDetails } from "./use-gift-list";
 
+export function removeGiftButtonId(giftId: string) {
+  return `remove-${giftId}`;
+}
+
 export function GiftCard({
   first,
   gift,
@@ -31,21 +35,14 @@ export function GiftCard({
   onRemove: (gift: Gift, button: HTMLButtonElement) => Promise<void>;
   onSave: (details: GiftDetails, id?: string) => Promise<void>;
 }) {
-  const moveUp = useCallback(
+  const move = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
-      if (!first) {
-        onMove(gift, -1, event.currentTarget);
+      const button = event.currentTarget;
+      if (button.ariaDisabled !== "true") {
+        onMove(gift, button.value === "up" ? -1 : 1, button);
       }
     },
-    [first, gift, onMove]
-  );
-  const moveDown = useCallback(
-    (event: MouseEvent<HTMLButtonElement>) => {
-      if (!last) {
-        onMove(gift, 1, event.currentTarget);
-      }
-    },
-    [gift, last, onMove]
+    [gift, onMove]
   );
   const remove = useCallback(
     (event: MouseEvent<HTMLButtonElement>) =>
@@ -105,26 +102,25 @@ export function GiftCard({
             disabled: first,
             Icon: ArrowUp,
             label: `Subir ${gift.name}`,
-            onClick: moveUp,
           },
           {
             direction: "down",
             disabled: last,
             Icon: ArrowDown,
             label: `Bajar ${gift.name}`,
-            onClick: moveDown,
           },
-        ].map(({ direction, disabled, Icon, label, onClick }) => (
+        ].map(({ direction, disabled, Icon, label }) => (
           <Button
             aria-disabled={disabled}
             aria-label={label}
             className="size-11 rounded-full aria-disabled:opacity-40"
             id={`move-${gift.id}-${direction}`}
             key={direction}
-            onClick={onClick}
+            onClick={move}
             size="icon"
             title={label}
             type="button"
+            value={direction}
             variant="ghost"
           >
             <Icon aria-hidden="true" className="size-5" />
@@ -133,7 +129,7 @@ export function GiftCard({
         <Button
           aria-label={`Eliminar ${gift.name}`}
           className="ml-auto size-11 rounded-full text-destructive hover:text-destructive"
-          id={`remove-${gift.id}`}
+          id={removeGiftButtonId(gift.id)}
           onClick={remove}
           size="icon"
           title={`Eliminar ${gift.name}`}

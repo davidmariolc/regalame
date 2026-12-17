@@ -14,6 +14,7 @@ export interface Gift extends GiftDetails {
 }
 
 export interface RemovedGift {
+  clearVersion: number;
   gift: Gift;
   index: number;
 }
@@ -23,10 +24,11 @@ interface List {
   owner: string;
 }
 
-type GiftUpdate = (gifts: Gift[]) => Gift[];
+type GiftUpdate = (gifts: Gift[], clearVersion: number) => Gift[];
 
 interface GiftWrite {
   before: Gift[];
+  clearVersion: number;
   gifts: Gift[];
 }
 
@@ -34,6 +36,7 @@ const emptyList: List = { gifts: [], owner: "" };
 const store = "lists";
 const giftKey = "gifts";
 const ownerKey = "owner";
+const clearVersionKey = "clearVersion";
 
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -45,13 +48,15 @@ function openDatabase() {
 }
 
 function readList(db: IDBDatabase) {
-  return new Promise<List>((resolve, reject) => {
+  return new Promise<List & { clearVersion: number }>((resolve, reject) => {
     const transaction = db.transaction(store);
     const records = transaction.objectStore(store);
     const gifts = records.get(giftKey);
     const owner = records.get(ownerKey);
+    const version = records.get(clearVersionKey);
     transaction.oncomplete = () =>
       resolve({
+        clearVersion: version.result ?? 0,
         gifts: gifts.result ?? [],
         owner: owner.result ?? "",
       });
@@ -63,34 +68,47 @@ function readList(db: IDBDatabase) {
 function writeGifts(
   db: IDBDatabase,
   pending: GiftUpdate[],
+  previousVersion: number,
   update: GiftUpdate
 ) {
   return new Promise<GiftWrite>((resolve, reject) => {
     const transaction = db.transaction(store, "readwrite");
     const records = transaction.objectStore(store);
-    const request = records.get(giftKey);
+    const saved = records.get(giftKey);
+    const version = records.get(clearVersionKey);
     let result: GiftWrite;
     transaction.onabort = () => reject(transaction.error);
     transaction.oncomplete = () => resolve(result);
-    request.onsuccess = () => {
-      const before = pending.reduce<Gift[]>(
-        (gifts, change) => change(gifts),
-        request.result ?? []
-      );
-      result = { before, gifts: update(before) };
+    version.onsuccess = () => {
+      const clearVersion = version.result ?? 0;
+      let before: Gift[] = saved.result ?? [];
+      // Una limpieza invalida los cambios pendientes sobre la lista anterior.
+      if (clearVersion === previousVersion) {
+        before = pending.reduce(
+          (gifts, change) => change(gifts, clearVersion),
+          before
+        );
+      }
+      result = { before, clearVersion, gifts: update(before, clearVersion) };
       records.put(result.gifts, giftKey);
     };
   });
 }
 
 function clearSavedList(db: IDBDatabase) {
-  return new Promise<void>((resolve, reject) => {
+  return new Promise<number>((resolve, reject) => {
     const transaction = db.transaction(store, "readwrite");
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
     const records = transaction.objectStore(store);
-    records.delete(giftKey);
-    records.delete(ownerKey);
+    const version = records.get(clearVersionKey);
+    let nextVersion: number;
+    transaction.oncomplete = () => resolve(nextVersion);
+    transaction.onabort = () => reject(transaction.error);
+    version.onsuccess = () => {
+      nextVersion = (version.result ?? 0) + 1;
+      records.delete(giftKey);
+      records.delete(ownerKey);
+      records.put(nextVersion, clearVersionKey);
+    };
   });
 }
 
@@ -100,6 +118,7 @@ export function useGiftList() {
   const [giftsFailed, setGiftsFailed] = useState(false);
   const [list, setList] = useState<List | null>(null);
   const visibleGifts = useRef<Gift[]>([]);
+  const version = useRef(0);
   const pending = useRef<GiftUpdate[]>([]);
   const writes = useRef(Promise.resolve());
   useEffect(() => {
@@ -111,9 +130,10 @@ export function useGiftList() {
         connection.close();
         return;
       }
-      const saved = await readList(connection);
+      const { clearVersion, ...saved } = await readList(connection);
       if (!disposed) {
         visibleGifts.current = saved.gifts;
+        version.current = clearVersion;
         setList(saved);
         setDatabase(connection);
       }
@@ -163,7 +183,12 @@ export function useGiftList() {
         let result: GiftWrite | undefined;
         if (database) {
           try {
-            result = await writeGifts(database, pending.current, update);
+            result = await writeGifts(
+              database,
+              pending.current,
+              version.current,
+              update
+            );
             pending.current = [];
             setGiftsFailed(false);
           } catch {
@@ -172,8 +197,13 @@ export function useGiftList() {
           }
         }
         const before = visibleGifts.current;
-        result ??= { before, gifts: update(before) };
-        const { gifts } = result;
+        result ??= {
+          before,
+          clearVersion: version.current,
+          gifts: update(before, version.current),
+        };
+        const { clearVersion, gifts } = result;
+        version.current = clearVersion;
         visibleGifts.current = gifts;
         setList((current) => current && { ...current, gifts });
         return result;
@@ -201,29 +231,40 @@ export function useGiftList() {
   );
 
   const moveGift = useCallback(
-    (id: string, direction: -1 | 1) =>
-      changeGifts((gifts) => {
-        const index = gifts.findIndex((gift) => gift.id === id);
+    async (
+      id: string,
+      direction: -1 | 1
+    ): Promise<{ position: number; total: number } | undefined> => {
+      const { before, gifts } = await changeGifts((current) => {
+        const index = current.findIndex((gift) => gift.id === id);
         const target = index + direction;
-        if (index < 0 || target < 0 || target >= gifts.length) {
-          return gifts;
+        if (index < 0 || target < 0 || target >= current.length) {
+          return current;
         }
-        const ordered = [...gifts];
+        const ordered = [...current];
         ordered.splice(index, 1);
-        ordered.splice(target, 0, gifts[index]);
+        ordered.splice(target, 0, current[index]);
         return ordered;
-      }),
+      });
+      const position = gifts.findIndex((gift) => gift.id === id);
+      if (
+        position >= 0 &&
+        position !== before.findIndex((gift) => gift.id === id)
+      ) {
+        return { position: position + 1, total: gifts.length };
+      }
+    },
     [changeGifts]
   );
 
   const removeGift = useCallback(
     async (id: string): Promise<RemovedGift | undefined> => {
-      const { before } = await changeGifts((gifts) =>
+      const { before, clearVersion } = await changeGifts((gifts) =>
         gifts.filter((gift) => gift.id !== id)
       );
       const index = before.findIndex((gift) => gift.id === id);
       if (index >= 0) {
-        return { gift: before[index], index };
+        return { clearVersion, gift: before[index], index };
       }
       return undefined;
     },
@@ -231,9 +272,10 @@ export function useGiftList() {
   );
 
   const restoreGift = useCallback(
-    async ({ gift, index }: RemovedGift) => {
-      const { gifts } = await changeGifts((current) => {
+    async ({ clearVersion, gift, index }: RemovedGift) => {
+      const result = await changeGifts((current, currentVersion) => {
         if (
+          currentVersion !== clearVersion ||
           current.length >= giftLimit ||
           current.some(({ id }) => id === gift.id)
         ) {
@@ -243,7 +285,12 @@ export function useGiftList() {
         restored.splice(index, 0, gift);
         return restored;
       });
-      return gifts.some(({ id }) => id === gift.id);
+      if (result.clearVersion !== clearVersion) {
+        return "cleared";
+      }
+      return result.gifts.some(({ id }) => id === gift.id)
+        ? "restored"
+        : "full";
     },
     [changeGifts]
   );
@@ -251,8 +298,13 @@ export function useGiftList() {
   const clearList = useCallback(
     () =>
       enqueue(async () => {
-        if (database) {
-          await clearSavedList(database);
+        const connection = database ?? (await openDatabase());
+        try {
+          version.current = await clearSavedList(connection);
+        } finally {
+          if (!database) {
+            connection.close();
+          }
         }
         pending.current = [];
         visibleGifts.current = [];
