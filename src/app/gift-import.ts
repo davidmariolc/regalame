@@ -4,8 +4,16 @@ const purchaseLink = /^https?:\/\/[^/\\\s][^\\\s]*$/i;
 export const purchaseLinkError =
   "Usa una dirección válida que empiece por http:// o https://.";
 
+function parseUrl(value: string, base?: string) {
+  try {
+    return new URL(value, base);
+  } catch {
+    return null;
+  }
+}
+
 export function isPurchaseLink(link: string) {
-  return purchaseLink.test(link) && URL.canParse(link);
+  return purchaseLink.test(link) && Boolean(parseUrl(link));
 }
 
 async function readStoreResponse(url: string, signal: AbortSignal) {
@@ -13,7 +21,7 @@ async function readStoreResponse(url: string, signal: AbortSignal) {
     credentials: "omit",
     mode: "cors",
     referrerPolicy: "no-referrer",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    signal,
   });
   if (!response.ok) {
     throw new Error("No se pudo leer la tienda");
@@ -40,9 +48,7 @@ export async function readGiftMetadata(link: string, signal: AbortSignal) {
     meta("og:image") || meta("twitter:image") || meta("og:image:url");
   return {
     name: meta("og:title") || meta("twitter:title") || title,
-    photoUrl: photo
-      ? (URL.parse(photo, response.url || link)?.href ?? photo)
-      : "",
+    photoUrl: photo && (parseUrl(photo, response.url || link)?.href ?? photo),
     store: meta("og:site_name") || meta("application-name"),
   };
 }

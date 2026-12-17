@@ -4,77 +4,98 @@ import { readGiftMetadata, readGiftPhoto } from "./gift-import";
 interface ImportedGift {
   message: string;
   name?: string;
+  pending?: boolean;
   photo?: string;
   photoUnavailable?: boolean;
   store?: string;
 }
 
 const emptyImport = { message: "" };
+const importTimeout = 10_000;
 
 export function useGiftImport(initialLink: string) {
   const active = useRef<AbortController>(null);
   const [imported, setImported] = useState<ImportedGift>(emptyImport);
-  const cancelImport = useCallback(() => {
-    active.current?.abort();
-    setImported(emptyImport);
+  const stopImport = useCallback(() => {
+    const controller = active.current;
+    active.current = null;
+    controller?.abort();
   }, []);
 
-  const startImport = useCallback(async (link: string) => {
-    active.current?.abort();
-    const controller = new AbortController();
-    const { signal } = controller;
-    active.current = controller;
-    setImported({ message: "Leyendo los datos de la tienda…" });
-    try {
-      const { name, photoUrl, store } = await readGiftMetadata(link, signal);
-      signal.throwIfAborted();
-      const details = { name, store };
-      if (photoUrl) {
-        setImported({
-          ...details,
-          message: "Preparando la foto de la tienda…",
-        });
-        try {
-          const photo = await readGiftPhoto(photoUrl, signal);
+  const cancelImport = useCallback(() => {
+    stopImport();
+    setImported(emptyImport);
+  }, [stopImport]);
+
+  const startImport = useCallback(
+    async (link: string) => {
+      stopImport();
+      const controller = new AbortController();
+      const { signal } = controller;
+      active.current = controller;
+      const timer = window.setTimeout(() => controller.abort(), importTimeout);
+      setImported({
+        message: "Leyendo los datos de la tienda…",
+        pending: true,
+      });
+      try {
+        const { name, photoUrl, store } = await readGiftMetadata(link, signal);
+        signal.throwIfAborted();
+        const details = { name, store };
+        if (photoUrl) {
           setImported({
             ...details,
-            message: "Revisa los datos y completa lo que falte.",
-            photo,
+            message: "Preparando la foto de la tienda…",
+            pending: true,
           });
-        } catch {
-          if (!signal.aborted) {
+          try {
+            const photo = await readGiftPhoto(photoUrl, signal);
             setImported({
               ...details,
               message: "Revisa los datos y completa lo que falte.",
-              photoUnavailable: true,
+              photo,
             });
+          } catch {
+            if (active.current === controller) {
+              setImported({
+                ...details,
+                message: "Revisa los datos y completa lo que falte.",
+                photoUnavailable: true,
+              });
+            }
           }
+          return;
         }
-        return;
-      }
-      setImported({
-        ...details,
-        message:
-          name || store
-            ? "Revisa los datos y completa lo que falte."
-            : "No encontramos datos del regalo. Puedes completarlo manualmente.",
-      });
-    } catch {
-      if (!signal.aborted) {
         setImported({
+          ...details,
           message:
-            "No pudimos leer esta tienda. Puedes completar el regalo manualmente.",
+            name || store
+              ? "Revisa los datos y completa lo que falte."
+              : "No encontramos datos del regalo. Puedes completarlo manualmente.",
         });
+      } catch {
+        if (active.current === controller) {
+          setImported({
+            message:
+              "No pudimos leer esta tienda. Puedes completar el regalo manualmente.",
+          });
+        }
+      } finally {
+        window.clearTimeout(timer);
+        if (active.current === controller) {
+          active.current = null;
+        }
       }
-    }
-  }, []);
+    },
+    [stopImport]
+  );
 
   useEffect(() => {
     if (initialLink) {
       startImport(initialLink);
     }
-    return () => active.current?.abort();
-  }, [initialLink, startImport]);
+    return stopImport;
+  }, [initialLink, startImport, stopImport]);
 
   return { cancelImport, imported, startImport };
 }

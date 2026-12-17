@@ -90,6 +90,7 @@ function GiftFields({
       ? `Acorta el nombre de la tienda a ${storeLimit} caracteres.`
       : undefined;
   const linkInvalid = Boolean(link.trim()) && !isPurchaseLink(link.trim());
+  const canSave = !(saving || photoBusy || imported.pending);
 
   const changeLink = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -177,7 +178,7 @@ function GiftFields({
   const submit = useCallback(
     async (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
-      if (saving || photoBusy) {
+      if (!canSave) {
         return;
       }
       const form = event.currentTarget;
@@ -202,13 +203,12 @@ function GiftFields({
       });
     },
     [
+      canSave,
       link,
       linkInvalid,
       nameError,
       onSave,
       photo,
-      photoBusy,
-      saving,
       storeError,
       visibleName,
       visibleStore,
@@ -295,7 +295,7 @@ function GiftFields({
         )}
         <Button
           className="h-12 rounded-full font-extrabold text-base"
-          disabled={saving || photoBusy}
+          disabled={!canSave}
           type="submit"
         >
           {gift ? "Guardar cambios" : "Guardar regalo"}

@@ -25,6 +25,8 @@ async function pasteLink(input: Locator, link: string) {
 test("pega un enlace en la portada, revisa los datos y recupera la foto para Canvas", async ({
   page,
 }) => {
+  await page.addInitScript(() => Reflect.deleteProperty(URL, "parse"));
+  const photoResponse = Promise.withResolvers<void>();
   await page.route(`${shop}/patines`, async (route) => {
     await route.fulfill({
       body: `<meta property="og:title" content="Patines &lt;Rojos&gt;">
@@ -35,6 +37,7 @@ test("pega un enlace en la portada, revisa los datos y recupera la foto para Can
     });
   });
   await page.route(`${shop}/foto.svg`, async (route) => {
+    await photoResponse.promise;
     await route.fulfill({
       body: photo,
       contentType: "image/svg+xml",
@@ -52,11 +55,15 @@ test("pega un enlace en la portada, revisa los datos y recupera la foto para Can
     "Patines <Rojos>"
   );
   await expect(dialog.getByLabel("Tienda")).toHaveValue("Tienda de invierno");
+  await expect(dialog.getByRole("status")).toContainText("Preparando la foto");
+  const save = dialog.getByRole("button", { name: "Guardar regalo" });
+  await expect(save).toBeDisabled();
+  photoResponse.resolve();
   await expect(
     dialog.getByRole("img", { name: "Foto del regalo" })
   ).toBeVisible();
   await dialog.getByLabel("Nombre del regalo").fill("Patines rojos");
-  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await save.click();
   await expect(dialog).toBeHidden();
 
   await page.unrouteAll();
@@ -150,6 +157,11 @@ test("sube, reemplaza desde el portapapeles y quita una foto guardada", async ({
 test("permite acortar un nombre importado y completar los datos que faltan", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(URL, "canParse");
+    Reflect.deleteProperty(AbortSignal, "any");
+    Reflect.deleteProperty(AbortSignal, "timeout");
+  });
   const title =
     "Abrigo impermeable para la lluvia y las caminatas por la montaña";
   await page.route(`${shop}/abrigo`, (route) =>
@@ -245,6 +257,38 @@ test("conserva los datos de la tienda cuando su foto no permite la exportación"
   await expect(
     page.getByRole("listitem").getByRole("img", { name: "Regalo navideño" })
   ).toBeVisible();
+});
+
+test("permite guardar los datos disponibles si la foto tarda demasiado", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.route(`${shop}/gorro`, (route) =>
+    route.fulfill({
+      body: '<title>Gorro</title><meta property="og:image" content="/lenta.svg">',
+      contentType: "text/html",
+      headers: cors,
+    })
+  );
+  await page.route(`${shop}/lenta.svg`, () => undefined);
+  await page.goto("/");
+  await pasteLink(
+    page.getByRole("textbox", { name: entryName }),
+    `${shop}/gorro`
+  );
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Preparando la foto de la tienda…"
+  );
+  await page.clock.fastForward(11_000);
+  await expect(dialog.getByRole("status")).toContainText(
+    "No pudimos preparar la foto"
+  );
+  await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue("Gorro");
+  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
+    "Gorro"
+  );
 });
 
 test("ignora lecturas canceladas y conserva las correcciones durante una lectura", async ({
