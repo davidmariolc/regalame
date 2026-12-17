@@ -10,6 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { giftLimit } from "./use-gift-list";
 
 export function HowItWorks() {
   return (
@@ -47,8 +48,8 @@ export function HowItWorks() {
             incluir una descripción, la tienda y el enlace de compra.
           </li>
           <li>
-            Guarda hasta 30 regalos. Usa el lápiz para editar cualquiera de
-            ellos.
+            Guarda hasta {giftLimit} regalos. Usa el lápiz para editar
+            cualquiera de ellos.
           </li>
         </ol>
       </DialogContent>

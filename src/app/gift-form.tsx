@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  type ComponentProps,
   type ReactNode,
   type SubmitEvent,
   useCallback,
@@ -15,10 +16,34 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-
 import type { Gift, GiftDetails } from "./use-gift-list";
 
 const purchaseLink = /^https?:\/\/[^/\\\s][^\\\s]*$/i;
+
+function GiftInput({
+  label,
+  error,
+  ...props
+}: ComponentProps<"input"> & { label: string; error?: string }) {
+  const id = useId();
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id}>{label}</label>
+      <input
+        {...props}
+        aria-describedby={error ? `${id}-error` : undefined}
+        aria-invalid={!!error}
+        className="gift-input"
+        id={id}
+      />
+      {!!error && (
+        <p className="text-destructive text-sm" id={`${id}-error`} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function GiftForm({
   children,
@@ -27,12 +52,11 @@ export function GiftForm({
 }: {
   children: ReactNode;
   gift?: Gift;
-  onSave: (details: GiftDetails, id?: string) => void;
+  onSave: (details: GiftDetails, id?: string) => Promise<void>;
 }) {
+  const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
   const [errors, setErrors] = useState<{ name?: string; link?: string }>({});
-  const nameId = useId();
-  const linkId = useId();
 
   const changeOpen = useCallback((next: boolean) => {
     setErrors({});
@@ -40,7 +64,7 @@ export function GiftForm({
   }, []);
 
   const submit = useCallback(
-    (event: SubmitEvent<HTMLFormElement>) => {
+    async (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
       const form = event.currentTarget;
       const data = new FormData(form);
@@ -62,7 +86,8 @@ export function GiftForm({
           ?.focus();
         return;
       }
-      onSave(
+      setSaving(true);
+      await onSave(
         {
           description: String(data.get("description")).trim(),
           link,
@@ -71,6 +96,7 @@ export function GiftForm({
         },
         gift?.id
       );
+      setSaving(false);
       changeOpen(false);
     },
     [changeOpen, gift, onSave]
@@ -93,29 +119,15 @@ export function GiftForm({
           noValidate
           onSubmit={submit}
         >
-          <div className="grid gap-1">
-            <label htmlFor={nameId}>Nombre del regalo</label>
-            <input
-              aria-describedby={errors.name ? `${nameId}-error` : undefined}
-              aria-invalid={!!errors.name}
-              className="gift-input"
-              defaultValue={gift?.name}
-              id={nameId}
-              maxLength={60}
-              name="name"
-              placeholder="Ej. Bicicleta"
-              required
-            />
-            {!!errors.name && (
-              <p
-                className="text-destructive text-sm"
-                id={`${nameId}-error`}
-                role="alert"
-              >
-                {errors.name}
-              </p>
-            )}
-          </div>
+          <GiftInput
+            defaultValue={gift?.name}
+            error={errors.name}
+            label="Nombre del regalo"
+            maxLength={60}
+            name="name"
+            placeholder="Ej. Bicicleta"
+            required
+          />
           <label className="grid gap-1">
             Descripción
             <textarea
@@ -127,40 +139,24 @@ export function GiftForm({
               rows={2}
             />
           </label>
-          <label className="grid gap-1">
-            Tienda
-            <input
-              className="gift-input"
-              defaultValue={gift?.store}
-              maxLength={30}
-              name="store"
-              placeholder="Nombre de la tienda"
-            />
-          </label>
-          <div className="grid gap-1">
-            <label htmlFor={linkId}>Enlace de compra</label>
-            <input
-              aria-describedby={errors.link ? `${linkId}-error` : undefined}
-              aria-invalid={!!errors.link}
-              className="gift-input"
-              defaultValue={gift?.link}
-              id={linkId}
-              name="link"
-              placeholder="https://..."
-              type="url"
-            />
-            {!!errors.link && (
-              <p
-                className="text-destructive text-sm"
-                id={`${linkId}-error`}
-                role="alert"
-              >
-                {errors.link}
-              </p>
-            )}
-          </div>
+          <GiftInput
+            defaultValue={gift?.store}
+            label="Tienda"
+            maxLength={30}
+            name="store"
+            placeholder="Nombre de la tienda"
+          />
+          <GiftInput
+            defaultValue={gift?.link}
+            error={errors.link}
+            label="Enlace de compra"
+            name="link"
+            placeholder="https://..."
+            type="url"
+          />
           <Button
             className="mt-2 h-12 rounded-full font-extrabold text-base"
+            disabled={saving}
             type="submit"
           >
             {gift ? "Guardar cambios" : "Guardar regalo"}

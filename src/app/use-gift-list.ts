@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+export const giftLimit = 30;
+
 export interface GiftDetails {
   description: string;
   link: string;
@@ -18,7 +20,8 @@ interface List {
 
 const emptyList: List = { gifts: [], owner: "" };
 const store = "lists";
-const key = "current";
+const giftKey = "gifts";
+const ownerKey = "owner";
 
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -31,15 +34,46 @@ function openDatabase() {
 
 function readList(db: IDBDatabase) {
   return new Promise<List>((resolve, reject) => {
-    const request = db.transaction(store).objectStore(store).get(key);
-    request.onsuccess = () => resolve(request.result ?? emptyList);
-    request.onerror = () => reject(request.error);
+    const transaction = db.transaction(store);
+    const records = transaction.objectStore(store);
+    const gifts = records.get(giftKey);
+    const owner = records.get(ownerKey);
+    transaction.oncomplete = () =>
+      resolve({
+        gifts: gifts.result ?? [],
+        owner: owner.result ?? "",
+      });
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+function upsertGift(gifts: Gift[], gift: Gift) {
+  if (gifts.some(({ id }) => id === gift.id)) {
+    return gifts.map((current) => (current.id === gift.id ? gift : current));
+  }
+  return gifts.length < giftLimit ? [...gifts, gift] : gifts;
+}
+
+// La lectura y la escritura comparten transacción para conservar los cambios de otras pestañas.
+function writeGifts(db: IDBDatabase, changes: Gift[]) {
+  return new Promise<Gift[]>((resolve, reject) => {
+    const transaction = db.transaction(store, "readwrite");
+    const records = transaction.objectStore(store);
+    const request = records.get(giftKey);
+    let gifts: Gift[];
+    transaction.onabort = () => reject(transaction.error);
+    transaction.oncomplete = () => resolve(gifts);
+    request.onsuccess = () => {
+      gifts = changes.reduce(upsertGift, request.result ?? []);
+      records.put(gifts, giftKey);
+    };
   });
 }
 
 export function useGiftList() {
   const [database, setDatabase] = useState<IDBDatabase>();
-  const [failed, setFailed] = useState(false);
+  const [ownerFailed, setOwnerFailed] = useState(false);
+  const [pending, setPending] = useState<Gift[]>([]);
   const [list, setList] = useState<List | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -59,7 +93,6 @@ export function useGiftList() {
     load().catch(() => {
       if (!disposed) {
         setList(emptyList);
-        setFailed(true);
       }
     });
     return () => {
@@ -68,25 +101,55 @@ export function useGiftList() {
     };
   }, []);
 
-  const save = useCallback(
-    (next: List) => {
-      setList(next);
+  const saveOwner = useCallback(
+    (owner: string) => {
+      setList((current) => current && { ...current, owner });
       if (!database) {
         return;
       }
       try {
         const transaction = database.transaction(store, "readwrite");
-        transaction.objectStore(store).put(next, key);
-        transaction.oncomplete = () => setFailed(false);
-        transaction.onabort = () => setFailed(true);
-        // Inicia la confirmación sin esperar al siguiente turno del navegador.
+        transaction.onabort = () => setOwnerFailed(true);
+        transaction.oncomplete = () => setOwnerFailed(false);
+        transaction.objectStore(store).put(owner, ownerKey);
         transaction.commit();
       } catch {
-        setFailed(true);
+        setOwnerFailed(true);
       }
     },
     [database]
   );
 
-  return { failed, list: list ?? emptyList, loading: !list, save };
+  const saveGift = useCallback(
+    async (details: GiftDetails, id?: string) => {
+      const gift = {
+        ...details,
+        id: id ?? crypto.getRandomValues(new Uint32Array(4)).join("-"),
+      };
+      const changes = upsertGift(pending, gift);
+      if (database) {
+        try {
+          const gifts = await writeGifts(database, changes);
+          setPending([]);
+          setList((current) => current && { ...current, gifts });
+          return;
+        } catch {
+          setPending(changes);
+        }
+      }
+      setList(
+        (current) =>
+          current && { ...current, gifts: upsertGift(current.gifts, gift) }
+      );
+    },
+    [database, pending]
+  );
+
+  return {
+    failed: (!!list && !database) || ownerFailed || pending.length > 0,
+    list: list ?? emptyList,
+    loading: !list,
+    saveGift,
+    saveOwner,
+  };
 }

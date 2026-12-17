@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-function addGift(page: Page) {
+function addGiftButton(page: Page) {
   return page.getByRole("button", { name: "Agregar manualmente" });
 }
 
@@ -19,8 +19,8 @@ test("la lista vacía invita a agregar el primer regalo con solo el nombre", asy
     page.getByText("Esta Navidad, que adivinen menos y acierten más.")
   ).toBeVisible();
   await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
-  await expect(addGift(page)).toBeInViewport();
-  await addGift(page).click();
+  await expect(addGiftButton(page)).toBeInViewport();
+  await addGiftButton(page).click();
   await saveGift(page, "Bicicleta");
   await expect(page.getByRole("heading", { name: "Bicicleta" })).toBeVisible();
   await expect(
@@ -32,7 +32,7 @@ test("permite corregir el nombre y el enlace de compra sin perder los detalles",
   page,
 }) => {
   await page.goto("/");
-  await addGift(page).click();
+  await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
   const name = dialog.getByLabel("Nombre del regalo");
   const link = dialog.getByLabel("Enlace de compra");
@@ -78,7 +78,7 @@ test("respeta los límites de texto de la lista y del regalo", async ({
   const owner = page.getByLabel("Tu nombre");
   await owner.fill("A".repeat(31));
   await expect(owner).toHaveValue("A".repeat(30));
-  await addGift(page).click();
+  await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Descripción").fill("D".repeat(101));
   await dialog.getByLabel("Tienda").fill("T".repeat(31));
@@ -100,7 +100,7 @@ test("al recargar recupera automáticamente la lista de este navegador", async (
   await page.goto("/");
   const owner = page.getByLabel("Tu nombre");
   await owner.fill("Luz");
-  await addGift(page).click();
+  await addGiftButton(page).click();
   await page.getByLabel("Descripción").fill("Talla 38");
   await page.getByLabel("Tienda").fill("Bosque");
   await page
@@ -125,25 +125,44 @@ test("al recargar recupera automáticamente la lista de este navegador", async (
   await expect(owner).toHaveValue("Luisa");
 });
 
+async function fillGifts(page: Page, count: number) {
+  for (let index = 1; index <= count; index += 1) {
+    // biome-ignore lint/performance/noAwaitInLoops: Hay que cerrar el formulario antes de abrir el siguiente.
+    await addGiftButton(page).click();
+    await saveGift(page, `Regalo ${index}`);
+  }
+}
+
 test("si falla el guardado, avisa y permite seguir con la lista en pantalla", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await addGift(page).click();
+  await fillGifts(page, 10);
+  await page.getByRole("button", { name: "Editar Regalo 10" }).click();
   await page.evaluate(() => {
     const { put } = IDBObjectStore.prototype;
     IDBObjectStore.prototype.put = function abortWrite(...args) {
       const request = put.apply(this, args);
+      IDBObjectStore.prototype.put = put;
       this.transaction.abort();
       return request;
     };
   });
-  await saveGift(page, "Bicicleta");
-  await expect(
-    page.getByRole("alert").filter({ hasText: "No se pudo guardar" })
-  ).toBeVisible();
+  await page.getByLabel("Nombre del regalo").fill("Bicicleta");
+  await page.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "No se pudo guardar" });
+  await expect(warning).toBeInViewport();
   await expect(page.getByRole("heading", { name: "Bicicleta" })).toBeVisible();
-  await expect(addGift(page)).toBeEnabled();
+  await addGiftButton(page).click();
+  await saveGift(page, "Libro");
+  await expect(warning).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Bicicleta" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Libro" })).toBeVisible();
 });
 
 test("impide agregar el regalo 31 y conserva la edición al llegar al límite", async ({
@@ -151,18 +170,14 @@ test("impide agregar el regalo 31 y conserva la edición al llegar al límite", 
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  for (let index = 1; index <= 30; index += 1) {
-    // biome-ignore lint/performance/noAwaitInLoops: Hay que cerrar el formulario antes de abrir el siguiente.
-    await addGift(page).click();
-    await saveGift(page, `Regalo ${index}`);
-  }
+  await fillGifts(page, 30);
   await expect(
     page.getByText(
       "Llegaste al límite de 30 regalos. Puedes seguir editándolos."
     )
   ).toBeVisible();
-  await expect(addGift(page)).toBeDisabled();
-  await addGift(page).press("Enter");
+  await expect(addGiftButton(page)).toBeDisabled();
+  await addGiftButton(page).press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Editar Regalo 30" }).click();
   await expect(page.getByLabel("Nombre del regalo")).toHaveValue("Regalo 30");
@@ -174,5 +189,26 @@ test("impide agregar el regalo 31 y conserva la edición al llegar al límite", 
   await page.reload();
   await expect(gifts).toHaveCount(30);
   await expect(gifts.last().getByRole("heading")).toHaveText("Libro");
-  await expect(addGift(page)).toBeDisabled();
+  await expect(addGiftButton(page)).toBeDisabled();
+});
+
+test("una segunda pestaña conserva los regalos y el nombre guardados desde la otra", async ({
+  page,
+  context,
+}) => {
+  const second = await context.newPage();
+  await page.goto("/");
+  await second.goto("/");
+  await expect(addGiftButton(second)).toBeEnabled();
+  await addGiftButton(page).click();
+  await saveGift(page, "Bicicleta");
+  await second.getByLabel("Tu nombre").fill("Luz");
+  await addGiftButton(second).click();
+  await saveGift(second, "Libro");
+  await page.reload();
+  await expect(page.getByLabel("Tu nombre")).toHaveValue("Luz");
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText([
+    "Bicicleta",
+    "Libro",
+  ]);
 });

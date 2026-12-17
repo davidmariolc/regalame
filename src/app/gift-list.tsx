@@ -12,50 +12,32 @@ import Image from "next/image";
 import { type ChangeEvent, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { GiftForm } from "./gift-form";
-import { type GiftDetails, useGiftList } from "./use-gift-list";
-
-const giftLimit = 30;
+import { giftLimit, useGiftList } from "./use-gift-list";
 
 export function GiftList() {
-  const { failed, list, loading, save } = useGiftList();
+  const { failed, list, loading, saveGift, saveOwner } = useGiftList();
   const { gifts, owner } = list;
   const full = gifts.length >= giftLimit;
   const empty = gifts.length === 0;
 
   const changeOwner = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      save({ gifts, owner: event.target.value });
+      saveOwner(event.target.value);
     },
-    [gifts, save]
-  );
-
-  const saveGift = useCallback(
-    (details: GiftDetails, id?: string) => {
-      if (id) {
-        save({
-          gifts: gifts.map((gift) =>
-            gift.id === id ? { ...details, id } : gift
-          ),
-          owner,
-        });
-      } else if (!full) {
-        save({
-          gifts: [
-            ...gifts,
-            {
-              ...details,
-              id: crypto.getRandomValues(new Uint32Array(4)).join("-"),
-            },
-          ],
-          owner,
-        });
-      }
-    },
-    [full, gifts, owner, save]
+    [saveOwner]
   );
 
   return (
     <main className="flex flex-1 flex-col items-center py-6 text-center">
+      {!!failed && (
+        <p
+          className="sticky top-2 z-10 mb-4 max-w-lg rounded-2xl border border-destructive bg-card px-5 py-3 font-bold text-destructive shadow-sm"
+          role="alert"
+        >
+          No se pudo guardar la lista en este navegador. Si recargas, puedes
+          perder los cambios.
+        </p>
+      )}
       <div className={empty ? "my-auto w-full pb-8" : "w-full"}>
         <h1 className="font-black text-[clamp(2rem,10.6vw,4.25rem)] leading-[1.04] tracking-[-0.045em] sm:text-[min(6.4vw,4.25rem)]">
           Mi lista de{" "}
@@ -115,12 +97,7 @@ export function GiftList() {
             editándolos.
           </p>
         )}
-        {failed ? (
-          <p className="mt-5 font-bold text-destructive" role="alert">
-            No se pudo guardar la lista en este navegador. Si recargas, perderás
-            los cambios.
-          </p>
-        ) : (
+        {!failed && (
           <p className="mt-5 flex items-center justify-center gap-2 font-semibold text-muted-foreground text-sm">
             <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
             Tu lista se guarda en este navegador.
