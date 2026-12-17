@@ -1,0 +1,117 @@
+<svg
+  stroke="#173c32"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  stroke-width="6"
+  viewBox="0 0 760 400"
+  xmlns="http://www.w3.org/2000/svg"
+>
+  <title>Papá Noel lee una lista de regalos junto al árbol de Navidad</title>
+  <defs>
+    <path
+      d="M0-19Q3-3 15 0Q3 3 0 19Q-3 3-15 0Q-3-3 0-19Z"
+      fill="#ffc74d"
+      id="spark"
+      stroke-width="4"
+    />
+    <g id="gift">
+      <path d="M-49-79H49V-8Q49 0 41 0H-41Q-49 0-49-8Z" fill="#ffc34e" />
+      <path d="M0-86C-66-85-29-146 0-86C29-146 66-85 0-86Z" fill="#ef5041" />
+      <rect fill="#ffce63" height="25" rx="6" width="108" x="-54" y="-86" />
+      <path d="M-10-86H10V0H-10Z" fill="#ef5041" />
+    </g>
+  </defs>
+  <ellipse cx="380" cy="361" fill="#f6dfb8" rx="308" ry="22" stroke="none" />
+  <use href="#spark" x="55" y="212" />
+  <use href="#spark" x="228" y="70" />
+  <use href="#spark" x="570" y="158" />
+  <use href="#spark" x="700" y="232" />
+  <g fill="#ef5041" stroke="none">
+    <circle cx="75" cy="133" r="6" />
+    <circle cx="518" cy="44" r="6" />
+    <circle cx="721" cy="163" r="5" />
+    <circle cx="223" cy="173" r="5" />
+  </g>
+  <g stroke="#58a88a" stroke-width="5">
+    <path
+      d="M104 53v26M93 60l22 12m0-12L93 72M612 64v30m-13-23 26 16m0-16-26 16M34 287v22m-10-17 20 12m0-12-20 12"
+    />
+  </g>
+  <!-- Árbol -->
+  <path d="M144 301h32v55h-32z" fill="#b3714d" />
+  <path d="M160 148 64 301q-12 22 14 22h164q26 0 14-22Z" fill="#268268" />
+  <path d="m160 115-77 126q-10 19 12 19h130q22 0 12-19Z" fill="#3ca178" />
+  <path d="m160 103-57 87q-10 16 10 16h94q20 0 10-16Z" fill="#63ba88" />
+  <path
+    d="m160 79 10 20 22 3-16 16 4 22-20-11-20 11 4-22-16-16 22-3Z"
+    fill="#ffcb4c"
+  />
+  <circle cx="146" cy="174" fill="#fff9eb" r="9" />
+  <circle cx="189" cy="232" fill="#ef5041" r="10" />
+  <circle cx="123" cy="236" fill="#ffcb4c" r="9" />
+  <!-- Bastón y regalos -->
+  <path d="m589 283 32-117c12-44 75-23 60 19" fill="none" id="cane" />
+  <use href="#cane" stroke-width="32" />
+  <use href="#cane" stroke="#fffef7" stroke-width="20" />
+  <use
+    href="#cane"
+    stroke="#ef5041"
+    stroke-dasharray="16 21"
+    stroke-linecap="butt"
+    stroke-width="20"
+  />
+  <path d="M515 213h130v140H515z" fill="#59b88b" />
+  <rect fill="#6bca9b" height="33" rx="5" width="144" x="508" y="205" />
+  <path
+    d="M570 205h27v148h-27zM583 204c-88-1-45-72 0 0 46-72 88-1 0 0Z"
+    fill="#ffc34e"
+  />
+  <!-- Papá Noel -->
+  <path
+    d="M220 351c-37-46 14-137 81-141h158c67 4 118 95 81 141Z"
+    fill="#e84838"
+  />
+  <path
+    d="M271 128q-30 20-17 57c-24 11-21 53 7 58-4 30 23 53 49 47 13 30 47 40 70 30 23 10 57 0 70-30 26 6 53-17 49-47 28-5 31-47 7-58q13-37-17-57Z"
+    fill="#fffef9"
+  />
+  <rect fill="#ffc398" height="134" rx="60" width="202" x="279" y="104" />
+  <path
+    d="M269 130C276 42 347 23 392 23c65 0 123 20 136 85l-56-15 2 37Z"
+    fill="#ef5041"
+  />
+  <path d="M437 60q34 14 41 59" fill="none" />
+  <circle cx="528" cy="112" fill="#fffef9" r="28" />
+  <path
+    d="M275 107q103-27 210 0c24 7 16 50-8 44q-97-25-194 0c-25 6-32-37-8-44Z"
+    fill="#fffef9"
+  />
+  <g fill="#fa8973" stroke="none">
+    <ellipse cx="309" cy="198" rx="17" ry="10" />
+    <ellipse cx="451" cy="198" rx="17" ry="10" />
+  </g>
+  <path d="M321 180q10-17 21-1m76 0q11-16 21 1" fill="none" stroke-width="8" />
+  <path d="M357 218q22 59 46 0Z" fill="#d73931" />
+  <path
+    d="M380 201c-38-22-44 16-78 10 17 34 60 27 78 7 18 20 61 27 78-7-34 6-40-32-78-10Z"
+    fill="#fffef9"
+  />
+  <ellipse cx="380" cy="199" fill="#ff9476" rx="22" ry="15" />
+  <!-- Lista y manoplas -->
+  <path d="M275 264q105 22 210 0v93q-105 25-210 0Z" fill="#fff5d6" />
+  <path
+    d="M380 344c-13-11-34-24-23-38 6-8 16-8 23 0 7-8 17-8 23 0 11 14-10 27-23 38Z"
+    fill="#ef5041"
+    stroke-width="5"
+  />
+  <g id="mitten">
+    <path d="M252 341q-28 19-40-12t16-38Z" fill="#fffef9" />
+    <path
+      d="M229 310c-14-50 57-74 62-47 3 11-8 16-12 20 44-9 39 42-2 53-26 6-42-7-48-26Z"
+      fill="#309374"
+    />
+  </g>
+  <use href="#mitten" transform="translate(760 0) scale(-1 1)" />
+  <use href="#gift" transform="translate(145 362) scale(.86)" />
+  <use href="#gift" transform="translate(631 367)" />
+</svg>
