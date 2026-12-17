@@ -44,8 +44,9 @@ export function HowItWorks() {
         <ol className="list-decimal space-y-3 pl-5 font-semibold marker:font-black marker:text-primary">
           <li>Si quieres, escribe tu nombre para firmar la lista.</li>
           <li>
-            Elige «Agregar manualmente» y escribe el nombre del regalo. Puedes
-            incluir una descripción, la tienda y el enlace de compra.
+            Pega el enlace de la tienda para intentar completar el regalo o
+            elige «Agregar manualmente». Revisa el nombre y añade los detalles o
+            una foto.
           </li>
           <li>
             Guarda hasta {giftLimit} regalos. Usa el lápiz para editar

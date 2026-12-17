@@ -54,9 +54,10 @@ export function GiftCard({
     <li className="flex min-w-0 flex-col rounded-3xl border bg-card p-5 text-left shadow-sm">
       <div className="mb-4 flex items-start justify-between">
         <Image
-          alt="Regalo navideño"
+          alt={gift.photo ? "Foto del regalo" : "Regalo navideño"}
+          className="size-16 rounded-lg object-contain"
           height={64}
-          src="/regalame.svg"
+          src={gift.photo ?? "/regalame.svg"}
           width={64}
         />
         <GiftForm gift={gift} onSave={onSave}>

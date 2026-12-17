@@ -6,6 +6,7 @@ export interface GiftDetails {
   description: string;
   link: string;
   name: string;
+  photo?: string;
   store: string;
 }
 

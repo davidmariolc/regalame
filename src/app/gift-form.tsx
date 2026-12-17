@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  type ChangeEvent,
+  type ClipboardEvent,
   type ComponentProps,
   type ReactNode,
   type SubmitEvent,
   useCallback,
   useId,
+  useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/button";
@@ -17,9 +20,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { isPurchaseLink, purchaseLinkError } from "./gift-import";
+import { GiftLinkEntry } from "./gift-link-entry";
+import { prepareGiftPhoto } from "./gift-photo";
+import { GiftPhotoField } from "./gift-photo-field";
+import { useGiftImport } from "./use-gift-import";
 import type { Gift, GiftDetails } from "./use-gift-list";
 
-const purchaseLink = /^https?:\/\/[^/\\\s][^\\\s]*$/i;
+const nameLimit = 60;
+const storeLimit = 30;
 
 function GiftInput({
   label,
@@ -46,67 +55,320 @@ function GiftInput({
   );
 }
 
-export function GiftForm({
-  children,
+function GiftFields({
   gift,
+  initialLink,
   onSave,
+  saving,
 }: {
-  children: ReactNode;
   gift?: Gift;
-  onSave: (details: GiftDetails, id?: string) => Promise<void>;
+  initialLink: string;
+  onSave: (details: GiftDetails) => Promise<void>;
+  saving: boolean;
 }) {
-  const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [errors, setErrors] = useState<{ name?: string; link?: string }>({});
+  const [link, setLink] = useState(initialLink || gift?.link || "");
+  const [name, setName] = useState(gift?.name);
+  const [store, setStore] = useState(gift?.store || undefined);
+  const [localPhoto, setLocalPhoto] = useState<string | null | undefined>(
+    gift?.photo
+  );
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const photoChange = useRef(0);
+  const [submitted, setSubmitted] = useState(false);
+  const { cancelImport, imported, startImport } = useGiftImport(initialLink);
+  const visibleName = name ?? imported.name ?? "";
+  const visibleStore = store ?? imported.store ?? "";
+  const photo = localPhoto === undefined ? imported.photo : localPhoto;
+  const hasName = Boolean(visibleName.trim());
+  const nameError =
+    (!hasName && "Escribe el nombre del regalo.") ||
+    (visibleName.trim().length > nameLimit &&
+      `Acorta el nombre a ${nameLimit} caracteres.`);
+  const storeError =
+    visibleStore.trim().length > storeLimit
+      ? `Acorta el nombre de la tienda a ${storeLimit} caracteres.`
+      : undefined;
+  const linkInvalid = Boolean(link.trim()) && !isPurchaseLink(link.trim());
 
-  const changeOpen = useCallback((next: boolean) => {
-    setErrors({});
-    setOpen(next);
+  const changeLink = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      setLink(event.target.value);
+      cancelImport();
+    },
+    [cancelImport]
+  );
+
+  const pasteLink = useCallback(
+    (event: ClipboardEvent<HTMLInputElement>) => {
+      const pasted = event.clipboardData.getData("text/plain").trim();
+      if (isPurchaseLink(pasted)) {
+        event.preventDefault();
+        setLink(pasted);
+        startImport(pasted);
+      }
+    },
+    [startImport]
+  );
+
+  const changeName = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setName(event.target.value);
+  }, []);
+
+  const changeStore = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    setStore(event.target.value);
+  }, []);
+
+  const choosePhoto = useCallback(async (file: File) => {
+    photoChange.current += 1;
+    const change = photoChange.current;
+    setPhotoBusy(true);
+    setPhotoError("");
+    try {
+      const prepared = await prepareGiftPhoto(file);
+      if (change === photoChange.current) {
+        setLocalPhoto(prepared);
+      }
+    } catch {
+      if (change === photoChange.current) {
+        setPhotoError("No pudimos abrir esa imagen. Prueba con otra foto.");
+      }
+    } finally {
+      if (change === photoChange.current) {
+        setPhotoBusy(false);
+      }
+    }
+  }, []);
+
+  const uploadPhoto = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      const file = event.currentTarget.files?.[0];
+      if (file) {
+        choosePhoto(file);
+        event.currentTarget.value = "";
+      }
+    },
+    [choosePhoto]
+  );
+
+  const pastePhoto = useCallback(
+    (event: ClipboardEvent<HTMLFormElement>) => {
+      if (event.defaultPrevented) {
+        return;
+      }
+      const image = Array.from(event.clipboardData.files).find((file) =>
+        file.type.startsWith("image/")
+      );
+      if (image) {
+        event.preventDefault();
+        choosePhoto(image);
+      }
+    },
+    [choosePhoto]
+  );
+
+  const removePhoto = useCallback(() => {
+    photoChange.current += 1;
+    setLocalPhoto(null);
+    setPhotoBusy(false);
+    setPhotoError("");
   }, []);
 
   const submit = useCallback(
     async (event: SubmitEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (saving || photoBusy) {
+        return;
+      }
       const form = event.currentTarget;
-      const data = new FormData(form);
-      const name = String(data.get("name")).trim();
-      const link = String(data.get("link")).trim();
-      const invalidLink =
-        link && !(purchaseLink.test(link) && URL.canParse(link));
-      if (!name || invalidLink) {
-        setErrors({
-          link: invalidLink
-            ? "Usa una dirección válida que empiece por http:// o https://."
-            : undefined,
-          name: name ? undefined : "Escribe el nombre del regalo.",
-        });
+      const invalidField =
+        (nameError && "name") ||
+        (storeError && "store") ||
+        (linkInvalid && "link");
+      if (invalidField) {
+        setSubmitted(true);
         form
-          .querySelector<HTMLInputElement>(
-            name ? '[name="link"]' : '[name="name"]'
-          )
+          .querySelector<HTMLInputElement>(`[name="${invalidField}"]`)
           ?.focus();
         return;
       }
-      setSaving(true);
-      await onSave(
-        {
-          description: String(data.get("description")).trim(),
-          link,
-          name,
-          store: String(data.get("store")).trim(),
-        },
-        gift?.id
-      );
-      setSaving(false);
-      changeOpen(false);
+      const details = new FormData(form);
+      await onSave({
+        description: String(details.get("description")).trim(),
+        link: link.trim(),
+        name: visibleName.trim(),
+        photo: photo ?? undefined,
+        store: visibleStore.trim(),
+      });
     },
-    [changeOpen, gift, onSave]
+    [
+      link,
+      linkInvalid,
+      nameError,
+      onSave,
+      photo,
+      photoBusy,
+      saving,
+      storeError,
+      visibleName,
+      visibleStore,
+    ]
+  );
+
+  return (
+    <form
+      className="grid gap-4 font-extrabold"
+      noValidate
+      onPaste={pastePhoto}
+      onSubmit={submit}
+    >
+      <div>
+        <GiftInput
+          error={submitted && linkInvalid ? purchaseLinkError : undefined}
+          label="Enlace de compra"
+          name="link"
+          onChange={changeLink}
+          onPaste={pasteLink}
+          placeholder="https://..."
+          type="url"
+          value={link}
+        />
+        <p
+          className="mt-1 font-semibold text-muted-foreground text-sm"
+          role="status"
+        >
+          {imported.message}
+          {!!imported.photoUnavailable &&
+            !photo &&
+            " No pudimos preparar la foto de la tienda. Puedes usar una foto local o la ilustración navideña."}
+        </p>
+      </div>
+      <GiftInput
+        error={(hasName || submitted) && nameError ? nameError : undefined}
+        label="Nombre del regalo"
+        maxLength={nameLimit}
+        name="name"
+        onChange={changeName}
+        placeholder="Ej. Bicicleta"
+        required
+        value={visibleName}
+      />
+      <label className="grid gap-1">
+        Descripción
+        <textarea
+          className="gift-input resize-y"
+          defaultValue={gift?.description}
+          maxLength={100}
+          name="description"
+          placeholder="Talla, color u otros detalles"
+          rows={2}
+        />
+      </label>
+      <GiftInput
+        error={storeError}
+        label="Tienda"
+        maxLength={storeLimit}
+        name="store"
+        onChange={changeStore}
+        placeholder="Nombre de la tienda"
+        value={visibleStore}
+      />
+      <GiftPhotoField
+        busy={photoBusy}
+        error={photoError}
+        onRemove={removePhoto}
+        onUpload={uploadPhoto}
+        photo={photo}
+      />
+      <div className={gift ? "mt-2 grid gap-2 sm:grid-cols-2" : "mt-2 grid"}>
+        {!!gift && (
+          <DialogClose asChild>
+            <Button
+              className="h-12 rounded-full font-extrabold text-base"
+              disabled={saving}
+              type="button"
+              variant="outline"
+            >
+              Cancelar
+            </Button>
+          </DialogClose>
+        )}
+        <Button
+          className="h-12 rounded-full font-extrabold text-base"
+          disabled={saving || photoBusy}
+          type="submit"
+        >
+          {gift ? "Guardar cambios" : "Guardar regalo"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function GiftForm({
+  children,
+  gift,
+  linkEntryDisabled,
+  onSave,
+}: {
+  children: ReactNode;
+  gift?: Gift;
+  linkEntryDisabled?: boolean;
+  onSave: (details: GiftDetails, id?: string) => Promise<void>;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [initialLink, setInitialLink] = useState("");
+  const entry = useRef<HTMLInputElement>(null);
+  const openFromLink = useCallback((link: string) => {
+    setInitialLink(link);
+    setOpen(true);
+  }, []);
+
+  const save = useCallback(
+    async (details: GiftDetails) => {
+      setSaving(true);
+      try {
+        await onSave(details, gift?.id);
+        setOpen(false);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [gift?.id, onSave]
+  );
+
+  const changeOpen = useCallback((next: boolean) => {
+    if (next) {
+      setInitialLink("");
+    }
+    setOpen(next);
+  }, []);
+
+  const restoreEntryFocus = useCallback(
+    (event: Event) => {
+      if (initialLink && entry.current && !entry.current.disabled) {
+        event.preventDefault();
+        entry.current.focus();
+      }
+    },
+    [initialLink]
   );
 
   return (
     <Dialog onOpenChange={saving ? undefined : changeOpen} open={open}>
+      {linkEntryDisabled !== undefined && (
+        <GiftLinkEntry
+          disabled={linkEntryDisabled}
+          inputRef={entry}
+          onImport={openFromLink}
+        />
+      )}
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-3xl sm:p-8">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto rounded-3xl sm:p-8"
+        onCloseAutoFocus={restoreEntryFocus}
+      >
         <div>
           <DialogTitle className="pr-8 font-black text-2xl">
             {gift ? "Editar regalo" : "Agregar regalo"}
@@ -115,70 +377,14 @@ export function GiftForm({
             Solo necesitas el nombre del regalo.
           </DialogDescription>
         </div>
-        <form
-          className="grid gap-4 font-extrabold"
-          noValidate
-          onSubmit={submit}
-        >
-          <GiftInput
-            defaultValue={gift?.name}
-            error={errors.name}
-            label="Nombre del regalo"
-            maxLength={60}
-            name="name"
-            placeholder="Ej. Bicicleta"
-            required
+        {!!open && (
+          <GiftFields
+            gift={gift}
+            initialLink={initialLink}
+            onSave={save}
+            saving={saving}
           />
-          <label className="grid gap-1">
-            Descripción
-            <textarea
-              className="gift-input resize-y"
-              defaultValue={gift?.description}
-              maxLength={100}
-              name="description"
-              placeholder="Talla, color u otros detalles"
-              rows={2}
-            />
-          </label>
-          <GiftInput
-            defaultValue={gift?.store}
-            label="Tienda"
-            maxLength={30}
-            name="store"
-            placeholder="Nombre de la tienda"
-          />
-          <GiftInput
-            defaultValue={gift?.link}
-            error={errors.link}
-            label="Enlace de compra"
-            name="link"
-            placeholder="https://..."
-            type="url"
-          />
-          <div
-            className={gift ? "mt-2 grid gap-2 sm:grid-cols-2" : "mt-2 grid"}
-          >
-            {!!gift && (
-              <DialogClose asChild>
-                <Button
-                  className="h-12 rounded-full font-extrabold text-base"
-                  disabled={saving}
-                  type="button"
-                  variant="outline"
-                >
-                  Cancelar
-                </Button>
-              </DialogClose>
-            )}
-            <Button
-              className="h-12 rounded-full font-extrabold text-base"
-              disabled={saving}
-              type="submit"
-            >
-              {gift ? "Guardar cambios" : "Guardar regalo"}
-            </Button>
-          </div>
-        </form>
+        )}
       </DialogContent>
     </Dialog>
   );

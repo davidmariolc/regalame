@@ -178,7 +178,7 @@ export function GiftList() {
               value={owner}
             />
           </label>
-          <GiftForm onSave={saveGift}>
+          <GiftForm linkEntryDisabled={loading || full} onSave={saveGift}>
             <Button
               className="h-14 w-full rounded-full font-black text-lg shadow-[0_4px_0_#8a211d] has-[>svg]:px-8 motion-safe:active:translate-y-0.5 motion-safe:hover:-translate-y-0.5 sm:w-auto"
               disabled={loading || full}
