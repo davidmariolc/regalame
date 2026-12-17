@@ -1,5 +1,12 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import { motion } from "motion/react";
 import Image from "next/image";
 import {
   type CSSProperties,
@@ -20,6 +27,7 @@ import {
 import { cn } from "@/lib/utils";
 import styles from "./gift-preview.module.css";
 import type { Gift } from "./use-gift-list";
+import { useReducedMotion } from "./use-reduced-motion";
 
 const templates = [
   { character: "Papá Noel", id: "clasica", name: "Clásica" },
@@ -41,7 +49,11 @@ function PreviewGift({ gift }: { gift: Gift }) {
   const textSlot = useRef<HTMLDivElement>(null);
   const textContent = useRef<HTMLDivElement>(null);
   const photo = failedPhoto === gift.photo ? undefined : gift.photo;
-  const useIllustration = useCallback(() => setFailedPhoto(photo), [photo]);
+  const handlePhotoError = useCallback(() => {
+    if (photo) {
+      setFailedPhoto(photo);
+    }
+  }, [photo]);
 
   useLayoutEffect(() => {
     const slot = textSlot.current;
@@ -74,7 +86,7 @@ function PreviewGift({ gift }: { gift: Gift }) {
           alt={photo ? "Foto del regalo" : "Regalo navideño"}
           className={photo ? styles.giftImage : styles.giftIllustration}
           fill
-          onError={useIllustration}
+          onError={handlePhotoError}
           src={photo ?? "/regalame.svg"}
         />
       </div>
@@ -92,12 +104,14 @@ function PreviewGift({ gift }: { gift: Gift }) {
 }
 
 function PreviewPage({
+  enlarged,
   gifts,
   number,
   owner,
   template,
   total,
 }: {
+  enlarged: boolean;
   gifts: Gift[];
   number: number;
   owner: string;
@@ -107,8 +121,8 @@ function PreviewPage({
   const reduceMotion = useReducedMotion();
   return (
     <article
-      aria-label="Copia de la lista"
-      className={styles.paper}
+      aria-label="Página de la vista previa"
+      className={cn(styles.paper, enlarged && styles.enlarged)}
       data-template={template.id}
     >
       <div className={styles.sheet}>
@@ -125,13 +139,13 @@ function PreviewPage({
             <motion.div
               animate={
                 reduceMotion
-                  ? undefined
+                  ? { opacity: 1, rotate: 0, y: 0 }
                   : { opacity: 1, rotate: [0, -6, 4, 0], y: [0, -3, 0] }
               }
               className={styles.character}
               initial={reduceMotion ? false : { opacity: 0.25 }}
               key={template.id}
-              transition={{ duration: 0.65 }}
+              transition={{ duration: reduceMotion ? 0 : 0.65 }}
             >
               <Image
                 alt={template.character}
@@ -143,14 +157,18 @@ function PreviewPage({
               <motion.span
                 animate={
                   reduceMotion
-                    ? undefined
+                    ? { opacity: 0.35, y: 0 }
                     : { opacity: [0.35, 0.75, 0.35], y: [0, 5, 0] }
                 }
                 aria-hidden="true"
                 className={styles.snowflake}
                 key={position.left + position.top}
                 style={position}
-                transition={{ delay: index * 0.25, duration: 1.6, repeat: 1 }}
+                transition={
+                  reduceMotion
+                    ? { duration: 0 }
+                    : { delay: index * 0.25, duration: 1.6, repeat: 1 }
+                }
               >
                 ❄︎
               </motion.span>
@@ -191,7 +209,8 @@ export function GiftPreview({
 }) {
   const [template, setTemplate] = useState<Template>(templates[0]);
   const [page, setPage] = useState(0);
-  const scrollArea = useRef<HTMLDivElement>(null);
+  const [enlarged, setEnlarged] = useState(false);
+  const scrollArea = useRef<HTMLElement>(null);
   const total = Math.ceil(gifts.length / giftsPerPage);
   const current = Math.min(page, total - 1);
   const firstGift = current * giftsPerPage;
@@ -217,7 +236,12 @@ export function GiftPreview({
   const resetPage = useCallback((open: boolean) => {
     if (open) {
       setPage(0);
+      setEnlarged(false);
     }
+  }, []);
+  const toggleSize = useCallback(() => {
+    setEnlarged((currentSize) => !currentSize);
+    scrollArea.current?.scrollTo(0, 0);
   }, []);
 
   return (
@@ -270,53 +294,75 @@ export function GiftPreview({
             </Button>
           ))}
         </fieldset>
-        <div
+        <section
+          aria-label="Página desplazable"
           className="min-h-0 overflow-auto rounded-2xl bg-muted/70 p-1.5 sm:p-3"
           ref={scrollArea}
+          tabIndex={enlarged ? 0 : undefined}
         >
           <PreviewPage
+            enlarged={enlarged}
             gifts={gifts.slice(firstGift, firstGift + giftsPerPage)}
             number={current + 1}
             owner={owner}
             template={template}
             total={total}
           />
-        </div>
-        {total > 1 && (
-          <nav
-            aria-label="Páginas de la copia"
-            className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5"
+        </section>
+        <div className="flex items-center justify-end gap-2">
+          {total > 1 && (
+            <nav
+              aria-label="Páginas de la copia"
+              className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-1"
+            >
+              <Button
+                aria-disabled={current === 0}
+                aria-label="Página anterior"
+                className="size-11 justify-self-start rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
+                onClick={navigate}
+                value={-1}
+                variant="ghost"
+              >
+                <ChevronLeft aria-hidden="true" />
+                <span className="hidden sm:inline">Anterior</span>
+              </Button>
+              <p
+                className="text-center font-extrabold text-sm tabular-nums"
+                role="status"
+              >
+                Página {current + 1} de {total}
+              </p>
+              <Button
+                aria-disabled={current === total - 1}
+                aria-label="Página siguiente"
+                className="size-11 justify-self-end rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
+                onClick={navigate}
+                value={1}
+                variant="ghost"
+              >
+                <span className="hidden sm:inline">Siguiente</span>
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </nav>
+          )}
+          <Button
+            aria-label={
+              enlarged ? "Ajustar vista previa" : "Ampliar vista previa"
+            }
+            className="h-11 rounded-full font-bold"
+            onClick={toggleSize}
+            variant="outline"
           >
-            <Button
-              aria-disabled={current === 0}
-              aria-label="Página anterior"
-              className="h-11 justify-self-start rounded-full px-2 font-bold aria-disabled:opacity-50 sm:px-3"
-              onClick={navigate}
-              value={-1}
-              variant="ghost"
-            >
-              <ChevronLeft aria-hidden="true" />
-              Anterior
-            </Button>
-            <p
-              className="text-center font-extrabold text-sm tabular-nums"
-              role="status"
-            >
-              Página {current + 1} de {total}
-            </p>
-            <Button
-              aria-disabled={current === total - 1}
-              aria-label="Página siguiente"
-              className="h-11 justify-self-end rounded-full px-2 font-bold aria-disabled:opacity-50 sm:px-3"
-              onClick={navigate}
-              value={1}
-              variant="ghost"
-            >
-              Siguiente
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </nav>
-        )}
+            {enlarged ? (
+              <ZoomOut aria-hidden="true" />
+            ) : (
+              <ZoomIn aria-hidden="true" />
+            )}
+            <span className="max-[360px]:sr-only">
+              {enlarged ? "Ajustar" : "Ampliar"}
+            </span>
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

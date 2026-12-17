@@ -6,12 +6,13 @@ import {
   Store,
   Trash2,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import Image from "next/image";
 import { type MouseEvent, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { GiftForm } from "./gift-form";
 import type { Gift, GiftDetails } from "./use-gift-list";
+import { useReducedMotion } from "./use-reduced-motion";
 
 export function removeGiftButtonId(giftId: string) {
   return `remove-${giftId}`;
@@ -57,7 +58,7 @@ export function GiftCard({
       animate={{ opacity: 1, y: 0 }}
       className="flex min-w-0 flex-col rounded-3xl border bg-card p-5 text-left shadow-sm"
       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-      transition={{ duration: 0.22 }}
+      transition={{ duration: reduceMotion ? 0 : 0.22 }}
     >
       <div className="mb-4 flex items-start justify-between">
         <Image

@@ -3,7 +3,6 @@ import { expect, type Locator, test } from "@playwright/test";
 test("permite previsualizar una lista firmada y cambiar de plantilla sin modificar los regalos", async ({
   page,
 }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const open = page.getByRole("button", { name: "Vista previa" });
   await expect(open).toHaveCount(0);
@@ -28,9 +27,14 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await expect(preview.getByRole("status")).toHaveCount(0);
   await expect(preview.getByRole("img", { name: "Papá Noel" })).toBeVisible();
   const gift = preview.getByRole("listitem");
-  const original = await gift.boundingBox();
+  const getSize = (element: HTMLElement) => [
+    element.offsetWidth,
+    element.offsetHeight,
+  ];
+  const original = await gift.evaluate(getSize);
   await preview.getByRole("button", { name: "Bosque" }).click();
   await expect(preview.getByRole("img", { name: "Reno" })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await preview.getByRole("button", { name: "Nochebuena" }).click();
   await expect(
     preview.getByRole("img", { name: "Muñeco de nieve" })
@@ -38,7 +42,18 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await expect(
     preview.getByRole("button", { name: "Nochebuena", pressed: true })
   ).toBeVisible();
-  expect(await gift.boundingBox()).toEqual(original);
+  expect(await gift.evaluate(getSize)).toEqual(original);
+  const rotation = await preview
+    .getByRole("img", { name: "Muñeco de nieve" })
+    .evaluate(async (image) => {
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      );
+      return (
+        image.parentElement && getComputedStyle(image.parentElement).transform
+      );
+    });
+  expect(rotation).toBe("none");
   await expect(
     gift.getByRole("img", { name: "Regalo navideño" })
   ).toBeVisible();
@@ -101,7 +116,9 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
   const open = page.getByRole("button", { name: "Vista previa" });
   const add = page.getByRole("button", { name: "Agregar manualmente" });
   const preview = page.getByRole("dialog", { name: "Vista previa" });
-  const paper = preview.getByRole("article", { name: "Copia de la lista" });
+  const paper = preview.getByRole("article", {
+    name: "Página de la vista previa",
+  });
   const next = preview.getByRole("button", { name: "Página siguiente" });
   const previous = preview.getByRole("button", { name: "Página anterior" });
   const pageNumber = preview.getByRole("status");
@@ -176,6 +193,27 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       expect(ratio).toBe(number === 6 ? 2 : 0.5);
       await expect(paper.getByText(description, { exact: true })).toBeVisible();
       await expect(paper.getByText(store, { exact: true })).toBeVisible();
+      if (number === 30) {
+        const zoom = preview.getByRole("button", {
+          name: "Ampliar vista previa",
+        });
+        await zoom.click();
+        const fit = preview.getByRole("button", {
+          name: "Ajustar vista previa",
+        });
+        await expect(fit).toBeVisible();
+        expect((await paper.boundingBox())?.width).toBeGreaterThanOrEqual(1080);
+        await expectReadablePage(paper, names.slice(24));
+        const textSize = await paper
+          .getByText(description, { exact: true })
+          .evaluate((text) =>
+            Number.parseFloat(getComputedStyle(text).fontSize)
+          );
+        expect(textSize).toBeGreaterThanOrEqual(16);
+        await fit.click();
+        await expect(zoom).toBeVisible();
+        await expectReadablePage(paper, names.slice(24));
+      }
     }
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();

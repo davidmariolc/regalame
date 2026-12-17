@@ -56,6 +56,11 @@
   box-shadow: 0 2px 8px #142d2729;
 }
 
+.enlarged {
+  width: 1350px;
+  max-width: none;
+}
+
 .sheet {
   position: relative;
   display: grid;
