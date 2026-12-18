@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
+import { addGiftButton } from "./gift-actions";
 
 test("permite previsualizar una lista firmada y cambiar de plantilla sin modificar los regalos", async ({
   page,
@@ -6,12 +7,10 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await page.goto("/");
   const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
   await expect(open).toHaveCount(0);
-  await expect(
-    page.getByText("Agrega tu primer regalo", { exact: false })
-  ).toBeVisible();
+  await expect(addGiftButton(page)).toHaveText("Anotar mi primer regalo");
 
   await page.getByLabel("Tu nombre").fill("Luz");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   await page.getByLabel("Nombre del regalo").fill("Abrigo");
   await page.getByLabel("Descripción").fill("Verde, talla M");
   await page.getByLabel("Tienda").fill("Casa de invierno");
@@ -119,7 +118,7 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
   await page.goto("/");
 
   const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
-  const add = page.getByRole("button", { name: "Agregar manualmente" });
+  const add = addGiftButton(page);
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const paper = preview.getByRole("article", {
     name: "Página de la vista previa",

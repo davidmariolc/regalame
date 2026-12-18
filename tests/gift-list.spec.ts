@@ -1,8 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-
-function addGiftButton(page: Page) {
-  return page.getByRole("button", { name: "Agregar manualmente" });
-}
+import { addGiftButton } from "./gift-actions";
 
 async function saveGift(page: Page, name: string) {
   const dialog = page.getByRole("dialog");
@@ -16,9 +13,11 @@ test("la lista vacía invita a agregar el primer regalo con solo el nombre", asy
 }) => {
   await page.goto("/");
   await expect(
-    page.getByText("Esta Navidad, que adivinen menos y acierten más.")
+    page.getByText("Esta Navidad me encantaría recibir…")
   ).toBeVisible();
-  await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Anotar mi primer regalo" })
+  ).toBeVisible();
   await expect(addGiftButton(page)).toBeInViewport();
   await addGiftButton(page).click();
   await saveGift(page, "Bicicleta");
@@ -240,7 +239,9 @@ test("el último regalo se puede recuperar o eliminar antes de agregar otro", as
   const remove = page.getByRole("button", { name: "Eliminar Libro" });
   const undo = page.getByRole("button", { name: "Deshacer" });
   await remove.click();
-  await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Anotar mi primer regalo" })
+  ).toBeVisible();
   await undo.click();
   await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
     "Libro"
@@ -296,7 +297,9 @@ test("limpiar mi lista pide confirmación y permite empezar de nuevo", async ({
   await expect(addGiftButton(page)).toBeEnabled();
   await expect(owner).toHaveValue("");
   await expect(page.getByRole("listitem")).toHaveCount(0);
-  await expect(page.getByText("¿Qué te gustaría recibir?")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Anotar mi primer regalo" })
+  ).toBeVisible();
   await addGiftButton(page).click();
   await saveGift(page, "Patines");
   await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(

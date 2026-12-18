@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { addGiftButton } from "./gift-actions";
 
 declare global {
   interface Window {
@@ -16,7 +17,7 @@ declare global {
 const pngNames = ["regalame-pagina-01.png", "regalame-pagina-02.png"];
 
 async function addGift(page: Page, name: string, link?: string) {
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill(name);
   if (link) {

@@ -1,15 +1,16 @@
 import Image from "next/image";
+import styles from "./gift-letter.module.css";
 import { GiftList } from "./gift-list";
 import { HowItWorks } from "./how-it-works";
 
 export default function Home() {
   return (
-    <div className="mx-auto flex min-h-svh max-w-7xl flex-col px-4 sm:px-12 lg:px-20">
-      <header className="flex items-center justify-between gap-2 py-5 sm:py-8">
-        <div className="flex items-center gap-1 font-black text-xl tracking-tight sm:gap-2 sm:text-3xl">
+    <div className={styles.page}>
+      <header className="flex items-center justify-between gap-2 py-[clamp(18px,3.4svh,36px)]">
+        <div className="flex items-center gap-1 font-black text-[clamp(19px,4vw,29px)] tracking-[-0.045em]">
           <Image
             alt=""
-            className="size-8 sm:size-11"
+            className="size-[1.36em]"
             height={44}
             src="/regalame.svg"
             width={44}

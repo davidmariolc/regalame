@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { addGiftButton } from "./gift-actions";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -29,7 +30,7 @@ function expectPng(file: Uint8Array) {
 
 test("descarga una página PNG de 1080 por 1350", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Abrigo");
   await form.getByRole("button", { name: "Guardar regalo" }).click();
@@ -70,7 +71,7 @@ test("genera todas las páginas PNG en orden", async ({ page }) => {
 
   for (let number = 1; number <= 30; number += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: Cada regalo pasa por el editor en el orden elegido.
-    await page.getByRole("button", { name: "Agregar manualmente" }).click();
+    await addGiftButton(page).click();
     const form = page.getByRole("dialog");
     await form.getByLabel("Nombre del regalo").fill(`Regalo ${number}`);
     await form.getByRole("button", { name: "Guardar regalo" }).click();
@@ -165,7 +166,7 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await page.getByLabel("Tu nombre").fill("María");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Abrigo para Navidad");
   await form.getByLabel("Descripción").fill("Verde, con bolsillos y capucha");
@@ -228,8 +229,9 @@ test("muestra el progreso y permite reintentar tras fallar una ilustración", as
     await blocked.promise;
     await route.abort();
   });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  // El sello de la carta usa la misma ilustración que la plantilla clásica.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Patines");
   await form.getByRole("button", { name: "Guardar regalo" }).click();

@@ -1,4 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
+import { addGiftButton } from "./gift-actions";
 
 const shop = "https://tienda.example";
 const photo = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600">
@@ -46,9 +47,10 @@ test("pega un enlace en la portada, revisa los datos y recupera la foto para Can
   });
 
   await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
   const entry = page.getByRole("textbox", { name: entryName });
   await expect(entry).toBeInViewport();
-  await expect(entry).toBeEnabled();
+  await expect(entry).toBeFocused();
   await pasteLink(entry, `${shop}/patines`);
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue(
@@ -101,7 +103,7 @@ test("sube, reemplaza desde el portapapeles y quita una foto guardada", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
   const name = dialog.getByLabel("Nombre del regalo");
   await name.fill("Cuaderno");
@@ -172,6 +174,7 @@ test("permite acortar un nombre importado y completar los datos que faltan", asy
     })
   );
   await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
   await pasteLink(
     page.getByRole("textbox", { name: entryName }),
     `${shop}/abrigo`
@@ -204,7 +207,7 @@ test("si CORS bloquea la tienda, conserva el enlace y permite guardar a mano", a
     })
   );
   await page.goto("/");
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
   const link = dialog.getByLabel("Enlace de compra");
   await pasteLink(link, `${shop}/libro`);
@@ -242,6 +245,7 @@ test("conserva los datos de la tienda cuando su foto no permite la exportación"
     })
   );
   await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
   await pasteLink(
     page.getByRole("textbox", { name: entryName }),
     `${shop}/mochila`
@@ -272,6 +276,7 @@ test("permite guardar los datos disponibles si la foto tarda demasiado", async (
   );
   await page.route(`${shop}/lenta.svg`, () => undefined);
   await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
   await pasteLink(
     page.getByRole("textbox", { name: entryName }),
     `${shop}/gorro`
@@ -308,6 +313,7 @@ test("ignora lecturas canceladas y conserva las correcciones durante una lectura
     });
   });
   await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
   const opening = page.waitForRequest(oldLink);
   await pasteLink(page.getByRole("textbox", { name: entryName }), oldLink);
   await opening;
@@ -342,7 +348,8 @@ test("ignora lecturas canceladas y conserva las correcciones durante una lectura
   await closed;
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("textbox", { name: entryName })).toBeFocused();
-  await page.getByRole("button", { name: "Agregar manualmente" }).click();
+  await page.getByRole("button", { name: "Escribir a mano" }).click();
+  await addGiftButton(page).click();
   await expect(name).toBeEmpty();
   await expect(link).toBeEmpty();
 });
