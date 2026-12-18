@@ -39,3 +39,15 @@ Ejecuta `npm run build` y publica todo el contenido de `out/` en la raíz del do
 El 17 de diciembre de 2026, con Node.js 24.13.0 y npm 11.21.0, pasaron `npm ci`, `npm run lint`, `npm run format:check`, `npm run check`, `npm run typecheck` y `npm run build`. Next.js prerenderizó la ruta `/`.
 
 En Chromium pasaron las dos pruebas de `npm test` a 390 × 844 y 1440 × 900. Desde el servidor de archivos se comprobaron el título, el idioma, el encabezado, el color de fondo y la ausencia de desbordamiento horizontal. La ayuda se abrió y se cerró sin errores de hidratación, de consola ni de carga de recursos.
+
+## Verificación de la [issue #8](https://github.com/davidmariolc/regalame/issues/8)
+
+El 18 de diciembre de 2026 se probó la exportación estática en estos entornos.
+
+| Entorno | Menú de compartir | Resultado |
+| --- | --- | --- |
+| Chromium 160.0.8195.19 en macOS, Playwright a 390 × 844 y 1440 × 900 | Web Share API simulada | Se crearon siete regalos con una importación correcta y otra fallida. Tras recargar, reordenar y cambiar de plantilla, el navegador recibió dos PNG de 1080 × 1350 o un PDF de dos páginas. Se verificaron la cancelación, el ZIP de dos imágenes cuando el dispositivo solo admite un archivo y la descarga del PDF. |
+| Safari 27.0.1 en macOS 27.0.1 | Menú nativo | El menú mostró dos imágenes o un documento PDF. Al cancelar, se conservó la vista previa y siguió disponible la descarga. |
+| Safari en iOS 26.4.1, iPhone 17 Pro en Xcode Simulator | Hoja nativa de iOS | Con los controles táctiles se cambió de plantilla y se prepararon ambos formatos. La hoja mostró dos imágenes y la vista de impresión del PDF mostró sus dos páginas. Al cerrar la hoja, la vista previa siguió disponible. |
+
+Se usaron listas de prueba locales en Safari y se canceló antes de enviar a un destinatario. En Playwright se comprobó el orden de los enlaces copiados, el aviso de lista sin enlaces, la selección manual cuando falla el portapapeles y la navegación con Tab, Enter y Escape. La prueba principal se ejecutó con movimiento reducido y la suite de exportación también cubrió una lista de 30 regalos y cinco páginas.

@@ -1,4 +1,4 @@
-import { Download } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import {
   type CSSProperties,
   type MouseEvent,
@@ -11,6 +11,7 @@ import { createPortal, flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { type CopyFile, type CopyFormat, generateGiftCopy } from "./gift-copy";
 import { GiftCopyPage, type Template } from "./gift-copy-page";
+import { GiftLinksButton } from "./gift-links-button";
 import styles from "./gift-preview.module.css";
 import type { Gift } from "./use-gift-list";
 
@@ -20,7 +21,7 @@ interface CopySnapshot {
   template: Template;
 }
 
-type DownloadFile = Omit<CopyFile, "blob"> & { url: string };
+type DownloadFile = CopyFile & { url: string };
 
 type ExportState =
   | { status: "idle" }
@@ -31,12 +32,94 @@ type ExportState =
       status: "working";
     }
   | { status: "failed" }
-  | { files: DownloadFile[]; status: "ready" };
+  | { files: DownloadFile[]; format: CopyFormat; status: "ready" };
 
 function revokeDownloads(files: DownloadFile[]) {
   for (const file of files) {
     URL.revokeObjectURL(file.url);
   }
+}
+
+function CopyDelivery({
+  downloads,
+  format,
+}: {
+  downloads: DownloadFile[];
+  format: CopyFormat;
+}) {
+  const [status, setStatus] = useState<
+    "idle" | "sharing" | "unavailable" | "failed"
+  >("idle");
+
+  const share = useCallback(async () => {
+    if (status === "sharing") {
+      return;
+    }
+    const files = downloads
+      .filter(({ blob }) => blob.type !== "application/zip")
+      .map(({ blob, name }) => new File([blob], name, { type: blob.type }));
+
+    try {
+      if (
+        typeof navigator.share !== "function" ||
+        !navigator.canShare?.({ files })
+      ) {
+        setStatus("unavailable");
+        return;
+      }
+      setStatus("sharing");
+      // The files are already generated, so this click can open the native menu.
+      await navigator.share({ files });
+      setStatus("idle");
+    } catch (error) {
+      setStatus(
+        error instanceof DOMException && error.name === "AbortError"
+          ? "idle"
+          : "failed"
+      );
+    }
+  }, [downloads, status]);
+
+  return (
+    <div className="mt-2 text-center">
+      <p className="text-sm" role="status">
+        {status === "unavailable" &&
+          "Este dispositivo no puede compartir estos archivos. Puedes descargar la copia."}
+        {status === "failed" &&
+          "No se pudo compartir la copia. Puedes descargarla."}
+      </p>
+      <div className="flex flex-wrap justify-center gap-1">
+        <Button
+          aria-disabled={status === "sharing"}
+          className="h-11 rounded-full font-extrabold aria-disabled:opacity-50 motion-reduce:transition-none"
+          onClick={share}
+          type="button"
+        >
+          <Share2 aria-hidden="true" />
+          Compartir {format.toUpperCase()}
+        </Button>
+        {downloads.map((file) => (
+          <Button
+            asChild
+            className="h-11 rounded-full font-bold"
+            key={file.name}
+            variant={file.pageNumber ? "link" : "outline"}
+          >
+            <a aria-label={file.label} download={file.name} href={file.url}>
+              {file.pageNumber ? (
+                `Página ${file.pageNumber}`
+              ) : (
+                <>
+                  <Download aria-hidden="true" />
+                  {file.label}
+                </>
+              )}
+            </a>
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 const confettiColors = ["#bd302b", "#164e3f", "#efb53b", "#649eca"];
@@ -87,10 +170,13 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
           (page) => setState({ format, page, snapshot, status: "working" })
         );
         controller.signal.throwIfAborted();
-        for (const { blob, ...file } of files) {
-          downloads.current.push({ ...file, url: URL.createObjectURL(blob) });
+        for (const file of files) {
+          downloads.current.push({
+            ...file,
+            url: URL.createObjectURL(file.blob),
+          });
         }
-        setState({ files: downloads.current, status: "ready" });
+        setState({ files: downloads.current, format, status: "ready" });
       } catch {
         if (!controller.signal.aborted) {
           revokeDownloads(downloads.current);
@@ -105,11 +191,14 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
   );
 
   return (
-    <section aria-label="Descargar copia" className="shrink-0 border-t pt-3">
-      <div className="grid grid-cols-2 gap-2">
+    <section
+      aria-label="Compartir o descargar la copia"
+      className="shrink-0 border-t pt-3"
+    >
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <Button
-          className="h-11 rounded-full font-extrabold"
-          disabled={state.status === "working"}
+          aria-disabled={state.status === "working"}
+          className="h-11 rounded-full font-extrabold aria-disabled:opacity-50"
           onClick={generate}
           type="button"
           value="png"
@@ -118,14 +207,15 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
           Generar PNG
         </Button>
         <Button
-          className="h-11 rounded-full font-extrabold"
-          disabled={state.status === "working"}
+          aria-disabled={state.status === "working"}
+          className="h-11 rounded-full font-extrabold aria-disabled:opacity-50"
           onClick={generate}
           type="button"
           value="pdf"
         >
           Generar PDF
         </Button>
+        <GiftLinksButton pages={pages} />
       </div>
       {state.status === "working" && (
         <p className="mt-2 text-center font-semibold text-sm" role="status">
@@ -145,29 +235,9 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
       {state.status === "ready" && (
         <>
           <p className="sr-only" role="status">
-            Tu copia está lista para descargar.
+            Tu copia está lista para compartir o descargar.
           </p>
-          <div className="mt-2 flex flex-wrap justify-center gap-1">
-            {state.files.map((file) => (
-              <Button
-                asChild
-                className="h-11 rounded-full font-bold"
-                key={file.name}
-                variant={file.pageNumber ? "link" : "outline"}
-              >
-                <a aria-label={file.label} download={file.name} href={file.url}>
-                  {file.pageNumber ? (
-                    `Página ${file.pageNumber}`
-                  ) : (
-                    <>
-                      <Download aria-hidden="true" />
-                      {file.label}
-                    </>
-                  )}
-                </a>
-              </Button>
-            ))}
-          </div>
+          <CopyDelivery downloads={state.files} format={state.format} />
           <div aria-hidden="true" className={styles.confetti}>
             {confetti.map((piece) => (
               <span

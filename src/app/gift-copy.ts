@@ -1,5 +1,5 @@
 import type { jsPDF as PdfDocument } from "jspdf";
-import { copyHeight, copyWidth } from "./gift-copy-page";
+import { copyHeight, copyWidth, giftListTitle } from "./gift-copy-page";
 import { isPurchaseLink } from "./gift-import";
 import {
   encodeCopyPage,
@@ -101,7 +101,7 @@ export async function generateGiftCopy(
   }
 
   if (pdf) {
-    pdf.setProperties({ title: "Mi lista de regalos navideños" });
+    pdf.setProperties({ title: giftListTitle });
     return [
       {
         blob: pdf.output("blob"),

@@ -19,6 +19,10 @@ export const templates = [
 ] as const;
 export type Template = (typeof templates)[number];
 
+const titleLead = "Mi lista de";
+const titleEmphasis = "regalos navideños";
+export const giftListTitle = `${titleLead} ${titleEmphasis}`;
+
 export const copyWidth = 1080;
 export const copyHeight = 1350;
 export const stripeAngle = 120;
@@ -151,7 +155,7 @@ export function GiftCopyPage({
         <header className={styles.header}>
           <div>
             <h2 className={styles.title}>
-              Mi lista de <span>regalos navideños</span>
+              {titleLead} <span>{titleEmphasis}</span>
             </h2>
             {!!owner.trim() && (
               <p className={styles.signature}>Con cariño, {owner.trim()}</p>
