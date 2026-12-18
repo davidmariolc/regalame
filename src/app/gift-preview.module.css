@@ -62,21 +62,35 @@
 }
 
 .sheet {
+  --stripe-angle: 120deg;
+  --stripe-width: 2;
+  --stripe-gap: 0.6;
+  --stripe-height: 1.2;
+  --stripe: calc(var(--stripe-width) * 1cqw);
+  --gap: calc(var(--stripe-gap) * 1cqw);
+  --trim-height: calc(var(--stripe-height) * 1cqw);
+  --stripe-pattern: repeating-linear-gradient(
+    var(--stripe-angle),
+    var(--accent) 0 var(--stripe),
+    var(--paper) var(--stripe) calc(var(--stripe) + var(--gap)),
+    var(--trim) calc(var(--stripe) + var(--gap))
+      calc(2 * var(--stripe) + var(--gap)),
+    var(--paper) calc(2 * var(--stripe) + var(--gap))
+      calc(2 * (var(--stripe) + var(--gap)))
+  );
+
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 2.5cqw;
   height: 100%;
   padding: 4cqw;
-  border-block: 1.2cqw solid transparent;
-  border-image: repeating-linear-gradient(
-      120deg,
-      var(--accent) 0 2cqw,
-      var(--paper) 2cqw 2.6cqw,
-      var(--trim) 2.6cqw 4.6cqw,
-      var(--paper) 4.6cqw 5.2cqw
-    )
-    1;
+  background-image: var(--stripe-pattern), var(--stripe-pattern);
+  background-repeat: no-repeat;
+  background-position: top, bottom;
+  background-origin: border-box;
+  background-size: 100% var(--trim-height);
+  border-block: var(--trim-height) solid transparent;
 }
 
 .header {
@@ -240,4 +254,43 @@
   font-weight: 850;
   color: var(--accent);
   border-top: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.capture {
+  position: fixed;
+  inset: 0 auto auto 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .confetti span {
+    position: absolute;
+    top: -0.75rem;
+    left: var(--confetti-x);
+    width: 0.35rem;
+    height: 0.65rem;
+    background: var(--confetti-color);
+    animation: confetti-fall 1100ms var(--confetti-delay) ease-in forwards;
+  }
+
+  @keyframes confetti-fall {
+    0% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(min(80dvh, 42rem)) rotate(var(--confetti-turn));
+    }
+  }
 }
