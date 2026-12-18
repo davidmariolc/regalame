@@ -222,27 +222,6 @@ function GiftFields({
       onPaste={pastePhoto}
       onSubmit={submit}
     >
-      <div>
-        <GiftInput
-          error={submitted && linkInvalid ? purchaseLinkError : undefined}
-          label="Enlace de compra"
-          name="link"
-          onChange={changeLink}
-          onPaste={pasteLink}
-          placeholder="https://..."
-          type="url"
-          value={link}
-        />
-        <p
-          className="mt-1 font-semibold text-muted-foreground text-sm"
-          role="status"
-        >
-          {imported.message}
-          {!!imported.photoUnavailable &&
-            !photo &&
-            " No pudimos preparar la foto de la tienda. Puedes usar una foto local o la ilustración navideña."}
-        </p>
-      </div>
       <GiftInput
         error={(hasName || submitted) && nameError ? nameError : undefined}
         label="Nombre del regalo"
@@ -273,6 +252,27 @@ function GiftFields({
         placeholder="Nombre de la tienda"
         value={visibleStore}
       />
+      <div>
+        <GiftInput
+          error={submitted && linkInvalid ? purchaseLinkError : undefined}
+          label="Enlace de compra (opcional)"
+          name="link"
+          onChange={changeLink}
+          onPaste={pasteLink}
+          placeholder="https://..."
+          type="url"
+          value={link}
+        />
+        <p
+          className="mt-1 font-semibold text-muted-foreground text-sm"
+          role="status"
+        >
+          {imported.message}
+          {!!imported.photoUnavailable &&
+            !photo &&
+            " No pudimos preparar la foto de la tienda. Puedes usar una foto local o la ilustración navideña."}
+        </p>
+      </div>
       <GiftPhotoField
         busy={photoBusy}
         error={photoError}
