@@ -9,7 +9,7 @@ permissions: {}
 
 concurrency:
   group: github-pages-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
@@ -59,11 +59,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          pages_ready=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '
+          if ! pages_ready=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '
             .build_type == "workflow"
             and (.cname // "" | length > 0)
             and .https_enforced == true
-          ') || pages_ready=false
+          '); then
+            echo '::error::No se pudo consultar GitHub Pages. Revisa el error de la API y comprueba si Pages está habilitado.'
+            exit 1
+          fi
 
           if [[ "$pages_ready" != true ]]; then
             echo '::error::En Settings → Pages, selecciona GitHub Actions y configura el dominio definitivo con Enforce HTTPS.'
