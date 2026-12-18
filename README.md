@@ -30,6 +30,19 @@ Los componentes de cliente también se prerenderizan. Accede a las API del naveg
 
 Antes de la primera prueba, instala Chromium con `npx playwright install chromium`. Playwright inicia y detiene su propio servidor de archivos en el puerto 4174, independiente de la vista previa.
 
+### Importar regalos de tiendas con CORS restringido
+
+Regálame puede consultar los metadatos de Falabella Perú, Oechsle, H&M Perú y Ripley Perú a través de un servicio de Node.js. Para probarlo localmente, ejecuta estos comandos en terminales distintas.
+
+```sh
+REGALAME_ORIGIN=http://127.0.0.1:3000 npm run gift-metadata
+NEXT_PUBLIC_GIFT_METADATA_URL=http://127.0.0.1:4175/gift-metadata npm run dev -- --hostname 127.0.0.1
+```
+
+Abre `http://127.0.0.1:3000`. Si la tienda rechaza la consulta, puedes guardar el enlace y completar el regalo manualmente.
+
+En producción, Vercel ejecuta la función `/api/gift-metadata` con `REGALAME_ORIGIN` igual al origen público del sitio. La variable del repositorio `NEXT_PUBLIC_GIFT_METADATA_URL` apunta a esa función y GitHub Actions la incorpora en la compilación estática. Si la variable está vacía, el sitio intenta la lectura directa desde el navegador.
+
 ## Publicación
 
 Ejecuta `npm run build` y publica todo el contenido de `out/` en la raíz del dominio, incluida la carpeta `_next/`. El alojamiento solo necesita servir archivos estáticos. Para inspeccionar el resultado localmente, ejecuta `npm run preview` y abre la raíz en el navegador.

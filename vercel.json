@@ -1,0 +1,6 @@
+{
+  "buildCommand": "",
+  "framework": null,
+  "installCommand": "npm ci --omit=dev",
+  "outputDirectory": "public"
+}

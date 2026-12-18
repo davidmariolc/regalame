@@ -1,3 +1,4 @@
+import { getGiftStore } from "@/lib/gift-store.mjs";
 import { prepareGiftPhoto } from "./gift-photo";
 
 const purchaseLink = /^https?:\/\/[^/\\\s][^\\\s]*$/i;
@@ -30,6 +31,25 @@ async function readStoreResponse(url: string, signal: AbortSignal) {
 }
 
 export async function readGiftMetadata(link: string, signal: AbortSignal) {
+  const endpoint = process.env.NEXT_PUBLIC_GIFT_METADATA_URL;
+  if (endpoint && getGiftStore(link)) {
+    try {
+      const url = new URL(endpoint);
+      url.searchParams.set("url", link);
+      const response = await readStoreResponse(url.href, signal);
+      const { name, photoUrl, store } = await response.json();
+      if (
+        typeof name === "string" &&
+        name &&
+        typeof photoUrl === "string" &&
+        typeof store === "string"
+      ) {
+        return { name, photoUrl, store };
+      }
+    } catch {
+      signal.throwIfAborted();
+    }
+  }
   const response = await readStoreResponse(link, signal);
   // El contenido de la plantilla permanece inerte, fuera del documento.
   const template = document.createElement("template");

@@ -37,6 +37,8 @@ jobs:
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium
       - run: npm test
+        env:
+          NEXT_PUBLIC_GIFT_METADATA_URL: ${{ vars.NEXT_PUBLIC_GIFT_METADATA_URL }}
 
       - name: Subir la exportación verificada
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
