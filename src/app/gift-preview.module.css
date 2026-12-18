@@ -62,23 +62,6 @@
 }
 
 .sheet {
-  --stripe-angle: 120deg;
-  --stripe-width: 2;
-  --stripe-gap: 0.6;
-  --stripe-height: 1.2;
-  --stripe: calc(var(--stripe-width) * 1cqw);
-  --gap: calc(var(--stripe-gap) * 1cqw);
-  --trim-height: calc(var(--stripe-height) * 1cqw);
-  --stripe-pattern: repeating-linear-gradient(
-    var(--stripe-angle),
-    var(--accent) 0 var(--stripe),
-    var(--paper) var(--stripe) calc(var(--stripe) + var(--gap)),
-    var(--trim) calc(var(--stripe) + var(--gap))
-      calc(2 * var(--stripe) + var(--gap)),
-    var(--paper) calc(2 * var(--stripe) + var(--gap))
-      calc(2 * (var(--stripe) + var(--gap)))
-  );
-
   position: relative;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -89,8 +72,8 @@
   background-repeat: no-repeat;
   background-position: top, bottom;
   background-origin: border-box;
-  background-size: 100% var(--trim-height);
-  border-block: var(--trim-height) solid transparent;
+  background-size: 100% var(--stripe-height);
+  border-block: var(--stripe-height) solid transparent;
 }
 
 .header {

@@ -83,7 +83,7 @@ export function GiftPreview({
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 rounded-3xl p-3 sm:max-w-[38rem] sm:p-5"
+        className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto rounded-3xl p-3 sm:max-w-[38rem] sm:p-5"
         showCloseButton={false}
       >
         <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -122,7 +122,7 @@ export function GiftPreview({
         </fieldset>
         <section
           aria-label="Página desplazable"
-          className="min-h-0 overflow-auto rounded-2xl bg-muted/70 p-1.5 sm:p-3"
+          className="min-h-[min(15rem,55dvh)] overflow-auto rounded-2xl bg-muted/70 p-1.5 sm:p-3"
           ref={scrollArea}
           tabIndex={enlarged ? 0 : undefined}
         >

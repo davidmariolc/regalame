@@ -101,11 +101,22 @@ test("genera todas las páginas en orden y coloca los enlaces en el PDF", async 
       for (const png of Object.values(images)) {
         expectPng(png);
       }
+      const viewport = page.viewportSize();
+      if (number === 30 && viewport) {
+        await page.setViewportSize({ height: 320, width: 568 });
+        const frame = preview.getByRole("region", {
+          name: "Página desplazable",
+        });
+        expect((await frame.boundingBox())?.height).toBeGreaterThan(150);
+      }
       const lastPage = await download(
         page,
         preview.getByRole("link", { name: `Descargar PNG, página ${total}` }),
         names[total - 1]
       );
+      if (number === 30 && viewport) {
+        await page.setViewportSize(viewport);
+      }
       expect(lastPage).toEqual(Buffer.from(images[names[total - 1]]));
     }
 

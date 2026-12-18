@@ -21,6 +21,22 @@ export type Template = (typeof templates)[number];
 
 export const copyWidth = 1080;
 export const copyHeight = 1350;
+export const stripeAngle = 120;
+export const stripeHeight = 1.2;
+export const stripePeriod = 5.2;
+export const stripeBands = [
+  ["--accent", 0, 2],
+  ["--paper", 2, 2.6],
+  ["--trim", 2.6, 4.6],
+  ["--paper", 4.6, stripePeriod],
+] as const;
+
+const sheetStyle = {
+  "--stripe-height": `${stripeHeight}cqw`,
+  "--stripe-pattern": `repeating-linear-gradient(${stripeAngle}deg, ${stripeBands
+    .map(([color, start, end]) => `var(${color}) ${start}cqw ${end}cqw`)
+    .join(", ")})`,
+} as CSSProperties;
 const giftsPerPage = 6;
 
 export function paginateGifts(gifts: Gift[]) {
@@ -76,7 +92,10 @@ function PageGift({ capture, gift }: { capture: boolean; gift: Gift }) {
   }, []);
 
   return (
-    <li className={styles.gift}>
+    <li
+      className={styles.gift}
+      data-purchase-link={capture ? gift.link || undefined : undefined}
+    >
       <div className={styles.photo}>
         <Image
           alt={photo ? "Foto del regalo" : "Regalo navideño"}
@@ -128,7 +147,7 @@ export function GiftCopyPage({
       data-template={template.id}
       style={capture ? { maxWidth: "none", width: copyWidth } : undefined}
     >
-      <div className={styles.sheet}>
+      <div className={styles.sheet} style={sheetStyle}>
         <header className={styles.header}>
           <div>
             <h2 className={styles.title}>

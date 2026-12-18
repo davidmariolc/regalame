@@ -1,4 +1,12 @@
-import { copyHeight, copyWidth, fitGiftText } from "./gift-copy-page";
+import {
+  copyHeight,
+  copyWidth,
+  fitGiftText,
+  stripeAngle,
+  stripeBands,
+  stripeHeight,
+  stripePeriod,
+} from "./gift-copy-page";
 import styles from "./gift-preview.module.css";
 
 const pixels = Number.parseFloat;
@@ -20,20 +28,18 @@ function paintTrim(
   bounds: DOMRect,
   style: CSSStyleDeclaration
 ) {
-  const angle =
-    (pixels(style.getPropertyValue("--stripe-angle")) * Math.PI) / 180;
-  const stripe =
-    (bounds.width * pixels(style.getPropertyValue("--stripe-width"))) / 100;
-  const gap =
-    (bounds.width * pixels(style.getPropertyValue("--stripe-gap"))) / 100;
-  const height =
-    (bounds.width * pixels(style.getPropertyValue("--stripe-height"))) / 100;
+  const angle = (stripeAngle * Math.PI) / 180;
+  const unit = bounds.width / 100;
+  const height = stripeHeight * unit;
   const dx = Math.sin(angle);
   const dy = -Math.cos(angle);
   const length = bounds.width * dx + height * dy;
-  const accent = style.getPropertyValue("--accent");
-  const trim = style.getPropertyValue("--trim");
-  const paper = style.getPropertyValue("--paper");
+  const period = stripePeriod * unit;
+  const bands = stripeBands.map(([color, from, to]) => ({
+    color: style.getPropertyValue(color),
+    from: from * unit,
+    to: to * unit,
+  }));
 
   for (const y of [bounds.top, bounds.bottom - height]) {
     const gradient = context.createLinearGradient(
@@ -42,16 +48,10 @@ function paintTrim(
       bounds.x + length * dx,
       y + length * dy
     );
-    for (let start = 0; start < length; start += 2 * (stripe + gap)) {
-      const middle = start + stripe + gap;
-      for (const [color, from, to] of [
-        [accent, start, start + stripe],
-        [paper, start + stripe, middle],
-        [trim, middle, middle + stripe],
-        [paper, middle + stripe, middle + stripe + gap],
-      ] as const) {
-        gradient.addColorStop(Math.min(from / length, 1), color);
-        gradient.addColorStop(Math.min(to / length, 1), color);
+    for (let offset = 0; offset < length; offset += period) {
+      for (const { color, from, to } of bands) {
+        gradient.addColorStop(Math.min((offset + from) / length, 1), color);
+        gradient.addColorStop(Math.min((offset + to) / length, 1), color);
       }
     }
     context.fillStyle = gradient;
@@ -78,7 +78,8 @@ function paintText(
     offset += character.length;
     range.setEnd(text, offset);
     const bounds = range.getBoundingClientRect();
-    if (!bounds.width) {
+    // Ignore collapsed whitespace while retaining zero-width text formatting.
+    if (!(bounds.height && (bounds.width || character.trim()))) {
       continue;
     }
     const line = lines.get(bounds.top);

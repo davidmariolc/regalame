@@ -1,3 +1,4 @@
+import type { jsPDF as PdfDocument } from "jspdf";
 import { copyHeight, copyWidth } from "./gift-copy-page";
 import { isPurchaseLink } from "./gift-import";
 import {
@@ -5,14 +6,14 @@ import {
   prepareCopyPages,
   renderCopyPage,
 } from "./render-gift-copy";
-import type { Gift } from "./use-gift-list";
 
 export type CopyFormat = "png" | "pdf";
 
-interface CopyFile {
+export interface CopyFile {
   blob: Blob;
   label: string;
   name: string;
+  pageNumber?: number;
 }
 
 async function pdfDocument() {
@@ -26,9 +27,42 @@ async function pdfDocument() {
   });
 }
 
+function addPdfPage(
+  pdf: PdfDocument,
+  png: Uint8Array,
+  page: HTMLElement,
+  number: number
+) {
+  if (number > 1) {
+    pdf.addPage([copyWidth, copyHeight], "portrait");
+  }
+  pdf.addImage(
+    png,
+    "PNG",
+    0,
+    0,
+    copyWidth,
+    copyHeight,
+    `page-${number}`,
+    "FAST"
+  );
+
+  const origin = page.getBoundingClientRect();
+  for (const card of page.querySelectorAll<HTMLElement>(
+    "[data-purchase-link]"
+  )) {
+    const link = card.dataset.purchaseLink ?? "";
+    if (isPurchaseLink(link)) {
+      const { x, y, width, height } = card.getBoundingClientRect();
+      pdf.link(x - origin.x, y - origin.y, width, height, {
+        url: new URL(link).href,
+      });
+    }
+  }
+}
+
 export async function generateGiftCopy(
   format: CopyFormat,
-  pages: Gift[][],
   host: HTMLElement,
   signal: AbortSignal,
   onPage: (page: number) => void
@@ -40,8 +74,9 @@ export async function generateGiftCopy(
   signal.throwIfAborted();
 
   const files: CopyFile[] = [];
-  const count = pages.length;
-  for (const [index, article] of host.querySelectorAll("article").entries()) {
+  const articles = host.querySelectorAll("article");
+  const count = articles.length;
+  for (const [index, article] of articles.entries()) {
     onPage(index + 1);
     const canvas = renderCopyPage(article);
     // biome-ignore lint/performance/noAwaitInLoops: Solo se mantiene un lienzo a la vez.
@@ -50,22 +85,9 @@ export async function generateGiftCopy(
     signal.throwIfAborted();
 
     if (pdf) {
-      if (index > 0) {
-        pdf.addPage([copyWidth, copyHeight], "portrait");
-      }
       const png = new Uint8Array(await blob.arrayBuffer());
-      pdf.addImage(png, "PNG", 0, 0, copyWidth, copyHeight, undefined, "FAST");
-
-      const origin = article.getBoundingClientRect();
-      for (const [position, card] of article.querySelectorAll("li").entries()) {
-        const { link } = pages[index][position];
-        if (isPurchaseLink(link)) {
-          const { x, y, width, height } = card.getBoundingClientRect();
-          pdf.link(x - origin.x, y - origin.y, width, height, {
-            url: new URL(link).href,
-          });
-        }
-      }
+      signal.throwIfAborted();
+      addPdfPage(pdf, png, article, index + 1);
     } else {
       const number = index + 1;
       files.push({
@@ -73,6 +95,7 @@ export async function generateGiftCopy(
         label:
           count === 1 ? "Descargar PNG" : `Descargar PNG, página ${number}`,
         name: `regalame-pagina-${String(number).padStart(2, "0")}.png`,
+        pageNumber: count > 1 ? number : undefined,
       });
     }
   }
