@@ -1,6 +1,13 @@
 "use client";
 
-import { LockKeyhole, Plus, Undo2, UserRound } from "lucide-react";
+import {
+  Heart,
+  Link2,
+  LockKeyhole,
+  PenLine,
+  Snowflake,
+  Undo2,
+} from "lucide-react";
 import Image from "next/image";
 import {
   type ChangeEvent,
@@ -13,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { GiftCard, removeGiftButtonId } from "./gift-card";
 import { GiftForm } from "./gift-form";
+import styles from "./gift-letter.module.css";
 import { GiftListOptions } from "./gift-list-options";
 import { GiftPreview } from "./gift-preview";
 import {
@@ -39,6 +47,11 @@ export function GiftList() {
     { from: HTMLButtonElement; id: string } | undefined
   >(undefined);
   const [removed, setRemoved] = useState<RemovedGift>();
+  const [enteringLink, setEnteringLink] = useState(false);
+  const toggleLink = useCallback(
+    () => setEnteringLink((active) => !active),
+    []
+  );
   const addButton = useRef<HTMLButtonElement>(null);
   const { gifts, owner } = list;
   const full = gifts.length >= giftLimit;
@@ -108,6 +121,7 @@ export function GiftList() {
 
   const clear = useCallback(async () => {
     await clearList();
+    setEnteringLink(false);
     setRemoved(undefined);
     setAnnouncement("Limpiaste tu lista.");
   }, [clearList]);
@@ -134,66 +148,80 @@ export function GiftList() {
         </p>
       )}
       <div className={empty ? "my-auto w-full pb-8" : "w-full"}>
-        <h1
-          className="font-black text-[clamp(2rem,10.6vw,4.25rem)] leading-[1.04] tracking-[-0.045em] sm:text-[min(6.4vw,4.25rem)]"
-          id="gift-list-title"
-          tabIndex={-1}
-        >
-          Mi lista de{" "}
-          <span className="block text-primary sm:inline">
-            regalos navideños
-          </span>
-        </h1>
-        <p className="mt-3 text-balance font-semibold text-lg sm:text-2xl">
-          Esta Navidad, que adivinen menos y acierten más.
-        </p>
-        {empty && (
-          <>
+        <section className={styles.letter}>
+          <div aria-hidden="true" className={styles.stamp}>
             <Image
-              alt="Papá Noel con tu lista junto al árbol de Navidad"
-              className="mx-auto my-6 h-auto w-full max-w-[min(40rem,69svh)]"
-              height={400}
-              preload
-              src="/navidad.svg"
-              width={760}
+              alt=""
+              height={94}
+              loading="eager"
+              src="/plantillas/clasica.webp"
+              width={94}
             />
-            <h2 className="font-black text-2xl tracking-tight sm:text-3xl">
-              ¿Qué te gustaría recibir?
-            </h2>
-            <p className="mt-2 font-semibold text-muted-foreground">
-              Agrega tu primer regalo para ver cómo quedará tu lista.
-            </p>
-          </>
-        )}
-        <div className="mx-auto mt-5 flex max-w-sm flex-col items-center justify-center gap-4 sm:max-w-none sm:flex-row">
-          <label className="relative w-full sm:w-72">
-            <span className="sr-only">Tu nombre (opcional)</span>
-            <UserRound
-              aria-hidden="true"
-              className="absolute top-1/2 left-5 size-5 -translate-y-1/2 text-muted-foreground"
-            />
+            <div className={styles.postmark}>
+              POLO NORTE
+              <Snowflake size={20} />
+              DIC · 25
+            </div>
+          </div>
+
+          <h1 id="gift-list-title" tabIndex={-1}>
+            Querido <br />
+            <em>Papá Noel,</em>
+          </h1>
+          <p>Esta Navidad me encantaría recibir…</p>
+          <div className={styles.actions}>
+            <GiftForm
+              linkEntryDisabled={enteringLink ? loading || full : undefined}
+              onSave={saveGift}
+            >
+              <Button
+                className={`${styles.add} h-auto min-h-13 whitespace-normal rounded-2xl font-black text-base shadow-[0_3px_0_#8d2721] transition-transform motion-safe:active:scale-[0.97] motion-safe:hover:-translate-y-0.5 sm:text-[17px]`}
+                disabled={loading || full}
+                hidden={enteringLink}
+                ref={addButton}
+                type="button"
+              >
+                <PenLine aria-hidden="true" className="size-5" />
+                {empty ? "Anotar mi primer regalo" : "Anotar otro regalo"}
+              </Button>
+            </GiftForm>
+            <Button
+              className={`${styles.toggle} font-extrabold text-[15px] transition-transform hover:bg-transparent has-[>svg]:px-0 motion-safe:active:scale-[0.97] motion-safe:hover:-translate-y-0.5`}
+              disabled={loading || full}
+              onClick={toggleLink}
+              type="button"
+              variant="ghost"
+            >
+              {enteringLink ? (
+                <>
+                  <PenLine aria-hidden="true" className="size-4" />
+                  Escribir a mano
+                </>
+              ) : (
+                <>
+                  <Link2 aria-hidden="true" className="size-5" />
+                  Pegar un enlace
+                </>
+              )}
+            </Button>
+          </div>
+          <div className={styles.signature}>
+            <span>
+              Con cariño,{" "}
+              <Heart aria-hidden="true" fill="currentColor" size={16} />
+            </span>
             <input
+              aria-label="Tu nombre (opcional)"
               autoComplete="given-name"
-              className="gift-input h-14 rounded-full pl-12"
+              className="h-11 w-full min-w-0 border-muted-foreground/50 border-b font-bold text-base placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 sm:max-w-[270px]"
               disabled={loading}
               maxLength={30}
               onChange={changeOwner}
               placeholder="Tu nombre (opcional)"
               value={owner}
             />
-          </label>
-          <GiftForm linkEntryDisabled={loading || full} onSave={saveGift}>
-            <Button
-              className="h-14 w-full rounded-full font-black text-lg shadow-[0_4px_0_#8a211d] has-[>svg]:px-8 motion-safe:active:translate-y-0.5 motion-safe:hover:-translate-y-0.5 sm:w-auto"
-              disabled={loading || full}
-              ref={addButton}
-              type="button"
-            >
-              <Plus aria-hidden="true" className="size-6" strokeWidth={3} />
-              Agregar manualmente
-            </Button>
-          </GiftForm>
-        </div>
+          </div>
+        </section>
         {full && (
           <p className="mt-4 font-extrabold text-primary" role="status">
             Llegaste al límite de {giftLimit} regalos. Puedes seguir
@@ -202,7 +230,7 @@ export function GiftList() {
         )}
         <div className="mt-4 flex min-h-11 items-center justify-center gap-2">
           {!failed && (
-            <p className="flex items-center justify-center gap-2 font-semibold text-muted-foreground text-sm">
+            <p className="flex items-center justify-center gap-2 font-semibold text-foreground/85 text-sm">
               <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
               Tu lista se guarda en este navegador.
             </p>
@@ -216,7 +244,7 @@ export function GiftList() {
         {!empty && <GiftPreview gifts={gifts} owner={owner} />}
       </div>
       {!empty && (
-        <ol className="mt-10 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ol className="mt-6 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {gifts.map((gift, index) => (
             <GiftCard
               first={index === 0}

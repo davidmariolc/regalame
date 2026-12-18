@@ -1,0 +1,193 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding-inline: max(18px, 5vw, (100% - 1120px) / 2);
+  background:
+    radial-gradient(#42785919 1px, transparent 1.3px) 0 0 / 16px 16px,
+    #e1efe3;
+}
+
+.letter {
+  position: relative;
+  max-width: 670px;
+  padding: clamp(28px, 5.6vw, 56px);
+  margin: 12px auto 0;
+  text-align: left;
+  background:
+    linear-gradient(var(--color-card), var(--color-card)) padding-box,
+    repeating-linear-gradient(
+      -45deg,
+      #c64135 0 13px,
+      #fffdf7 13px 25px,
+      #28705a 25px 38px,
+      #fffdf7 38px 50px
+    )
+    border-box;
+  border: 8px solid transparent;
+  border-radius: 14px;
+  box-shadow:
+    0 2px 2px #164e3f20,
+    0 20px 42px -18px #164e3f44;
+  isolation: isolate;
+}
+.letter::before {
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  content: "";
+  border: 1px solid #ded7c5;
+  border-radius: 4px;
+}
+.letter .stamp {
+  position: absolute;
+  top: 10%;
+  right: 8%;
+  display: grid;
+  place-items: center;
+  width: 19%;
+  max-width: 115px;
+  aspect-ratio: 0.88;
+  background:
+    radial-gradient(circle, transparent 3px, #efd7a0 3.5px) -5px -5px / 10px
+    10px;
+  filter: drop-shadow(0 2px 1px #68451c25);
+  transform: rotate(8deg);
+}
+.letter .stamp img {
+  position: absolute;
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  padding: 3px;
+  object-fit: contain;
+  background: #ffeec6;
+  border: 1px solid #b6854f;
+}
+.letter .postmark {
+  position: absolute;
+  bottom: -14%;
+  left: -54%;
+  display: grid;
+  place-items: center;
+  width: 80%;
+  aspect-ratio: 1;
+  padding-block: 8%;
+  font-size: clamp(8px, 1.5vw, 11px);
+  font-weight: 1000;
+  line-height: 1;
+  color: #164e3fbf;
+  letter-spacing: 0.05em;
+  border: 3px double;
+  border-radius: 50%;
+  transform: rotate(-24deg);
+}
+.letter h1 {
+  font-family: Georgia, serif;
+  font-size: clamp(30px, 7.6vw, 66px);
+  font-weight: bold;
+  line-height: 1.05;
+  letter-spacing: -0.06em;
+}
+.letter em {
+  color: var(--color-primary);
+}
+.letter > p {
+  margin: 25px 0 17px;
+  font-size: clamp(17px, 3vw, 22px);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: start;
+  padding-block: 4px 28px;
+  border-bottom: 1px dashed #b9b9a4;
+}
+.actions > form,
+.actions .add {
+  flex: 1 1 260px;
+  max-width: none;
+}
+.toggle {
+  min-height: 52px;
+  margin: 0 auto;
+}
+.signature {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 24px;
+}
+.signature span {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-family: Georgia, serif;
+  font-size: 21px;
+  font-style: italic;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.signature svg {
+  color: var(--color-primary);
+}
+@media (max-width: 640px) {
+  .letter {
+    padding: 26px 22px;
+    border-width: 6px;
+  }
+  .letter .stamp {
+    top: 22px;
+    right: 7%;
+    width: 18%;
+    max-width: 82px;
+  }
+  .letter .postmark {
+    left: -35%;
+    font-size: 0;
+  }
+  .actions,
+  .signature {
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .actions {
+    padding-bottom: 10px;
+  }
+  .actions > form,
+  .actions .add {
+    flex: auto;
+  }
+  .signature {
+    gap: 0;
+    margin-top: 15px;
+  }
+  .signature span {
+    font-size: 18px;
+  }
+
+  .letter > p {
+    margin-top: 20px;
+  }
+}
+@media (max-width: 370px) {
+  .letter {
+    padding-inline: 17px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stamp {
+    animation: stampIn 250ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+@keyframes stampIn {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+    scale: 0.96;
+  }
+}

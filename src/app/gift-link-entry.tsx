@@ -4,6 +4,7 @@ import {
   type RefObject,
   type SubmitEvent,
   useCallback,
+  useEffect,
   useId,
   useState,
 } from "react";
@@ -21,6 +22,10 @@ export function GiftLinkEntry({
 }) {
   const [entryInvalid, setEntryInvalid] = useState(false);
   const entryErrorId = useId();
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [inputRef]);
 
   const openFromLink = useCallback(
     (link: string) => {
@@ -67,11 +72,11 @@ export function GiftLinkEntry({
           aria-describedby={entryInvalid ? entryErrorId : undefined}
           aria-invalid={entryInvalid}
           aria-label="Pega el enlace del regalo"
-          className="gift-input h-14 rounded-full pr-14"
+          className="gift-input h-13 pr-14 max-[370px]:text-[15px]"
           disabled={disabled}
           onChange={clearEntryError}
           onPaste={pasteEntry}
-          placeholder="Pega el enlace del regalo"
+          placeholder="Pega el enlace"
           ref={inputRef}
           type="url"
         />

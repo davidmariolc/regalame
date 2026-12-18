@@ -21,11 +21,11 @@ test("la portada en español carga con estilos desde la exportación estática",
   await expect(page).toHaveTitle("Regálame | Mi lista de regalos navideños");
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Mi lista de regalos navideños"
+    "Querido Papá Noel,"
   );
-  await expect(page.locator("body")).toHaveCSS(
-    "background-color",
-    "rgb(255, 249, 235)"
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS(
+    "font-family",
+    "Georgia, serif"
   );
   expect(
     await page.evaluate(

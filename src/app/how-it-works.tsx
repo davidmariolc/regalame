@@ -19,8 +19,8 @@ export function HowItWorks() {
         <DialogTrigger asChild>
           <Button
             asChild
-            className="h-11 rounded-full font-extrabold text-sm transition-colors sm:text-base sm:has-[>svg]:px-5"
-            variant="secondary"
+            className="h-11 rounded-full font-extrabold text-[clamp(13px,2.1vw,16px)] transition-colors hover:bg-transparent has-[>svg]:px-0"
+            variant="ghost"
           >
             <motion.button
               type="button"
@@ -44,9 +44,9 @@ export function HowItWorks() {
         <ol className="list-decimal space-y-3 pl-5 font-semibold marker:font-black marker:text-primary">
           <li>Si quieres, escribe tu nombre para firmar la lista.</li>
           <li>
-            Pega el enlace de la tienda para intentar completar el regalo o
-            elige «Agregar manualmente». Revisa el nombre y añade los detalles o
-            una foto.
+            Elige «Anotar mi primer regalo» para escribirlo a mano o «Pegar un
+            enlace» para leer los datos de una tienda. Revisa el nombre y añade
+            los detalles o una foto.
           </li>
           <li>
             Guarda hasta {giftLimit} regalos. Usa el lápiz para editar
