@@ -4,7 +4,7 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   page,
 }) => {
   await page.goto("/");
-  const open = page.getByRole("button", { name: "Vista previa" });
+  const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
   await expect(open).toHaveCount(0);
   await expect(
     page.getByText("Agrega tu primer regalo", { exact: false })
@@ -118,7 +118,7 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
 
-  const open = page.getByRole("button", { name: "Vista previa" });
+  const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
   const add = page.getByRole("button", { name: "Agregar manualmente" });
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const paper = preview.getByRole("article", {

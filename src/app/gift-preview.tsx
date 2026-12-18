@@ -65,7 +65,7 @@ export function GiftPreview({
           variant="secondary"
         >
           <Eye aria-hidden="true" />
-          Vista previa
+          Ver mi lista de regalos
         </Button>
       </DialogTrigger>
       <DialogContent

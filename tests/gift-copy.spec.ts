@@ -33,7 +33,7 @@ test("descarga una página PNG de 1080 por 1350", async ({ page }) => {
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Abrigo");
   await form.getByRole("button", { name: "Guardar regalo" }).click();
-  await page.getByRole("button", { name: "Vista previa" }).click();
+  await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const delivery = preview.getByRole("region", {
     name: "Compartir o descargar la copia",
@@ -80,7 +80,7 @@ test("genera todas las páginas PNG en orden", async ({ page }) => {
     if (!total) {
       continue;
     }
-    await page.getByRole("button", { name: "Vista previa" }).click();
+    await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
     if (total === 1) {
       expectPng(await download(page, downloadList, "regalame-pagina-01.png"));
     } else {
@@ -182,7 +182,7 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   ).toBeVisible();
   await form.getByRole("button", { name: "Guardar regalo" }).click();
 
-  const open = page.getByRole("button", { name: "Vista previa" });
+  const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const paper = preview.getByRole("article");
   const png = () =>
@@ -233,7 +233,7 @@ test("muestra el progreso y permite reintentar tras fallar una ilustración", as
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Patines");
   await form.getByRole("button", { name: "Guardar regalo" }).click();
-  await page.getByRole("button", { name: "Vista previa" }).click();
+  await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
 
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const share = preview.getByRole("button", { name: "Compartir Mi lista" });

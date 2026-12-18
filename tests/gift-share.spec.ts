@@ -27,7 +27,7 @@ async function addGift(page: Page, name: string, link?: string) {
 }
 
 async function openPreview(page: Page) {
-  await page.getByRole("button", { name: "Vista previa" }).click();
+  await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
   return page.getByRole("dialog", { name: "Vista previa" });
 }
 
@@ -210,7 +210,7 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
   );
   await preview.press("Escape");
   await expect(
-    page.getByRole("button", { name: "Vista previa" })
+    page.getByRole("button", { name: "Ver mi lista de regalos" })
   ).toBeFocused();
   await expect(page.getByRole("listitem")).toHaveCount(7);
 });
