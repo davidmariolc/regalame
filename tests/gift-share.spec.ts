@@ -5,6 +5,8 @@ import { unzipSync } from "fflate";
 declare global {
   interface Window {
     checkedFiles: File[][];
+    delayNextWrite: boolean;
+    releaseWrite?: () => void;
     sharedFiles: { activated: boolean; files: File[] }[];
     shareMode: "supported" | "cancel" | "single-file";
   }
@@ -15,10 +17,13 @@ const importedLink = `${shop}/patines`;
 const blockedLink = `${shop}/libro`;
 const pngNames = ["regalame-pagina-01.png", "regalame-pagina-02.png"];
 
-async function addGift(page: Page, name: string) {
+async function addGift(page: Page, name: string, link?: string) {
   await page.getByRole("button", { name: "Agregar manualmente" }).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill(name);
+  if (link) {
+    await form.getByLabel("Enlace de compra").fill(link);
+  }
   await form.getByRole("button", { name: "Guardar regalo" }).click();
   await expect(form).toBeHidden();
 }
@@ -82,6 +87,27 @@ test("comparte, descarga y copia enlaces de una lista de siete regalos", async (
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await installShareMock(page);
+  await page.addInitScript(() => {
+    // La transacción es real, pero controlamos cuándo llega su aviso de guardado.
+    const onComplete = Object.getOwnPropertyDescriptor(
+      IDBTransaction.prototype,
+      "oncomplete"
+    );
+    const setComplete = onComplete?.set;
+    Object.defineProperty(IDBTransaction.prototype, "oncomplete", {
+      ...onComplete,
+      set(this: IDBTransaction, callback: (event: Event) => void) {
+        if (window.delayNextWrite && this.mode === "readwrite") {
+          window.delayNextWrite = false;
+          setComplete?.call(this, (event: Event) => {
+            window.releaseWrite = () => callback.call(this, event);
+          });
+        } else {
+          setComplete?.call(this, callback);
+        }
+      },
+    });
+  });
   await page.route(importedLink, (route) =>
     route.fulfill({
       body: "<title>Patines</title>",
@@ -119,12 +145,21 @@ test("comparte, descarga y copia enlaces de una lista de siete regalos", async (
 
   await page.reload();
   await expect(page.getByLabel("Tu nombre")).toHaveValue("María");
+  await page.evaluate(() => {
+    window.delayNextWrite = true;
+  });
   await page.getByRole("button", { name: "Subir Libro" }).press("Enter");
+  await page.waitForFunction(() => typeof window.releaseWrite === "function");
   const preview = await openPreview(page);
   await preview.getByRole("button", { name: "Nochebuena" }).press("Enter");
   await expect(
     preview.getByRole("button", { name: "Nochebuena" })
   ).toHaveAttribute("aria-pressed", "true");
+  const shareStalePdf = preview.getByRole("button", { name: "Compartir PDF" });
+  await preview.getByRole("button", { name: "Generar PDF" }).press("Enter");
+  await expect(shareStalePdf).toBeVisible();
+  await page.evaluate(() => window.releaseWrite?.());
+  await expect(shareStalePdf).toBeHidden();
   await expect(
     preview.getByRole("article").getByRole("heading", { level: 3 })
   ).toHaveText(["Patines", "Abrigo", "Bufanda", "Gorro", "Guantes", "Libro"]);
@@ -241,7 +276,13 @@ test("explica si faltan enlaces y permite seleccionar el mensaje cuando falla el
   await page.addInitScript(() => {
     Object.defineProperty(navigator.clipboard, "writeText", {
       value: () =>
-        Promise.reject(new DOMException("Denegado", "NotAllowedError")),
+        new Promise<void>((_, reject) => {
+          window.addEventListener(
+            "clipboard-denied",
+            () => reject(new DOMException("Denegado", "NotAllowedError")),
+            { once: true }
+          );
+        }),
     });
   });
   await page.goto("/");
@@ -254,24 +295,31 @@ test("explica si faltan enlaces y permite seleccionar el mensaje cuando falla el
   ).toBeVisible();
   await preview.press("Escape");
 
-  for (const [name, link] of [
-    ["Patines", importedLink],
-    ["Libro", blockedLink],
-  ]) {
-    // biome-ignore lint/performance/noAwaitInLoops: Cada enlace se guarda con su regalo.
-    await page.getByRole("button", { name: "Agregar manualmente" }).click();
-    const form = page.getByRole("dialog");
-    await form.getByLabel("Nombre del regalo").fill(name);
-    await form.getByLabel("Enlace de compra").fill(link);
-    await form.getByRole("button", { name: "Guardar regalo" }).click();
-    await expect(form).toBeHidden();
-  }
+  await addGift(page, "Patines", importedLink);
+  await addGift(page, "Libro", blockedLink);
   await page.getByRole("button", { name: "Subir Libro" }).press("Enter");
   await openPreview(page);
+  await expect(
+    preview.getByRole("article").getByRole("heading", { level: 3 })
+  ).toHaveText(["Bufanda", "Libro", "Patines"]);
   await copy.press("Enter");
+  const forest = preview.getByRole("button", { name: "Bosque" });
+  await forest.focus();
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("clipboard-denied"))
+  );
   const message = preview.getByRole("textbox", {
     name: "Mensaje con enlaces de compra",
   });
+  await expect(message).toBeVisible();
+  await expect(forest).toBeFocused();
+  await forest.press("Enter");
+  await expect(message).toBeVisible();
+
+  await copy.press("Enter");
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("clipboard-denied"))
+  );
   await expect(message).toBeFocused();
   await expect(message).toHaveValue(
     `Mi lista de regalos navideños\n\nLibro\n${blockedLink}\n\nPatines\n${importedLink}`

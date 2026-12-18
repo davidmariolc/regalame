@@ -189,12 +189,7 @@ export function GiftPreview({
             </span>
           </Button>
         </div>
-        <GiftCopyControls
-          key={template.id}
-          owner={owner}
-          pages={pages}
-          template={template}
-        />
+        <GiftCopyControls gifts={gifts} owner={owner} template={template} />
       </DialogContent>
     </Dialog>
   );

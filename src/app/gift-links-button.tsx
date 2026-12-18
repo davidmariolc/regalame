@@ -7,9 +7,9 @@ import type { Gift } from "./use-gift-list";
 
 type CopyLinksState =
   | { status: "idle" | "copying" | "empty" | "copied" }
-  | { message: string; status: "manual" };
+  | { message: string; select: boolean; status: "manual" };
 
-export function GiftLinksButton({ pages }: { pages: Gift[][] }) {
+export function GiftLinksButton({ gifts }: { gifts: Gift[] }) {
   const [state, setState] = useState<CopyLinksState>({ status: "idle" });
   const messageId = useId();
   const instructionsId = useId();
@@ -18,8 +18,7 @@ export function GiftLinksButton({ pages }: { pages: Gift[][] }) {
     if (state.status === "copying") {
       return;
     }
-    const entries = pages
-      .flat()
+    const entries = gifts
       .filter(({ link }) => isPurchaseLink(link))
       .map(({ name, link }) => `${name}\n${link}`);
     if (!entries.length) {
@@ -27,14 +26,19 @@ export function GiftLinksButton({ pages }: { pages: Gift[][] }) {
       return;
     }
     const message = [giftListTitle, ...entries].join("\n\n");
+    const initialFocus = document.activeElement;
     setState({ status: "copying" });
     try {
       await navigator.clipboard.writeText(message);
       setState({ status: "copied" });
     } catch {
-      setState({ message, status: "manual" });
+      setState({
+        message,
+        select: document.activeElement === initialFocus,
+        status: "manual",
+      });
     }
-  }, [pages, state.status]);
+  }, [gifts, state.status]);
 
   const selectMessage = useCallback((field: HTMLTextAreaElement | null) => {
     field?.focus();
@@ -74,7 +78,7 @@ export function GiftLinksButton({ pages }: { pages: Gift[][] }) {
             className="gift-input"
             id={messageId}
             readOnly
-            ref={selectMessage}
+            ref={state.select ? selectMessage : undefined}
             rows={4}
             value={state.message}
           />

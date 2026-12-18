@@ -16,6 +16,11 @@ export interface CopyFile {
   pageNumber?: number;
 }
 
+interface GeneratedCopy {
+  archive?: CopyFile;
+  files: CopyFile[];
+}
+
 async function pdfDocument() {
   const { jsPDF } = await import("jspdf");
   return new jsPDF({
@@ -66,7 +71,7 @@ export async function generateGiftCopy(
   host: HTMLElement,
   signal: AbortSignal,
   onPage: (page: number) => void
-): Promise<CopyFile[]> {
+): Promise<GeneratedCopy> {
   const [pdf] = await Promise.all([
     format === "pdf" ? pdfDocument() : undefined,
     prepareCopyPages(host),
@@ -102,13 +107,15 @@ export async function generateGiftCopy(
 
   if (pdf) {
     pdf.setProperties({ title: giftListTitle });
-    return [
-      {
-        blob: pdf.output("blob"),
-        label: "Descargar PDF",
-        name: "regalame.pdf",
-      },
-    ];
+    return {
+      files: [
+        {
+          blob: pdf.output("blob"),
+          label: "Descargar PDF",
+          name: "regalame.pdf",
+        },
+      ],
+    };
   }
   if (files.length > 1) {
     const [{ zipSync }, entries] = await Promise.all([
@@ -122,11 +129,14 @@ export async function generateGiftCopy(
     ]);
     signal.throwIfAborted();
     const archive = zipSync(Object.fromEntries(entries), { level: 0 });
-    files.unshift({
-      blob: new Blob([archive], { type: "application/zip" }),
-      label: "Descargar todos los PNG (ZIP)",
-      name: "regalame-paginas.zip",
-    });
+    return {
+      archive: {
+        blob: new Blob([archive], { type: "application/zip" }),
+        label: "Descargar todos los PNG (ZIP)",
+        name: "regalame-paginas.zip",
+      },
+      files,
+    };
   }
-  return files;
+  return { files };
 }

@@ -10,29 +10,35 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { type CopyFile, type CopyFormat, generateGiftCopy } from "./gift-copy";
-import { GiftCopyPage, type Template } from "./gift-copy-page";
+import { GiftCopyPage, paginateGifts, type Template } from "./gift-copy-page";
 import { GiftLinksButton } from "./gift-links-button";
 import styles from "./gift-preview.module.css";
 import type { Gift } from "./use-gift-list";
 
 interface CopySnapshot {
+  gifts: Gift[];
   owner: string;
-  pages: Gift[][];
   template: Template;
 }
 
-type DownloadFile = CopyFile & { url: string };
+type DownloadFile = Omit<CopyFile, "blob"> & { url: string };
 
 type ExportState =
   | { status: "idle" }
   | {
       format: CopyFormat;
       page: number;
-      snapshot: CopySnapshot & { container: HTMLElement };
+      snapshot: CopySnapshot & { container: HTMLElement; pages: Gift[][] };
       status: "working";
     }
   | { status: "failed" }
-  | { files: DownloadFile[]; format: CopyFormat; status: "ready" };
+  | {
+      downloads: DownloadFile[];
+      files: File[];
+      format: CopyFormat;
+      snapshot: CopySnapshot;
+      status: "ready";
+    };
 
 function revokeDownloads(files: DownloadFile[]) {
   for (const file of files) {
@@ -42,9 +48,11 @@ function revokeDownloads(files: DownloadFile[]) {
 
 function CopyDelivery({
   downloads,
+  files,
   format,
 }: {
   downloads: DownloadFile[];
+  files: File[];
   format: CopyFormat;
 }) {
   const [status, setStatus] = useState<
@@ -55,10 +63,6 @@ function CopyDelivery({
     if (status === "sharing") {
       return;
     }
-    const files = downloads
-      .filter(({ blob }) => blob.type !== "application/zip")
-      .map(({ blob, name }) => new File([blob], name, { type: blob.type }));
-
     try {
       if (
         typeof navigator.share !== "function" ||
@@ -78,7 +82,7 @@ function CopyDelivery({
           : "failed"
       );
     }
-  }, [downloads, status]);
+  }, [files, status]);
 
   return (
     <div className="mt-2 text-center">
@@ -130,11 +134,16 @@ const confetti = Array.from({ length: 20 }, (_, index) => ({
   "--confetti-x": `${5 + index * 4.7}%`,
 }));
 
-export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
+export function GiftCopyControls({ gifts, owner, template }: CopySnapshot) {
   const [state, setState] = useState<ExportState>({ status: "idle" });
   const host = useRef<HTMLDivElement>(null);
   const activeExport = useRef<AbortController>(null);
   const downloads = useRef<DownloadFile[]>([]);
+  const ready =
+    state.status === "ready" &&
+    state.snapshot.gifts === gifts &&
+    state.snapshot.owner === owner &&
+    state.snapshot.template === template;
 
   useEffect(
     () => () => {
@@ -154,29 +163,43 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
       activeExport.current = controller;
       revokeDownloads(downloads.current);
       downloads.current = [];
-      const snapshot = { container: document.body, owner, pages, template };
+      const snapshot = { gifts, owner, template };
+      const capture = {
+        ...snapshot,
+        container: document.body,
+        pages: paginateGifts(gifts),
+      };
       flushSync(() => {
-        setState({ format, page: 0, snapshot, status: "working" });
+        setState({ format, page: 0, snapshot: capture, status: "working" });
       });
 
       try {
         if (!host.current) {
           throw new Error("No se pudieron preparar las páginas");
         }
-        const files = await generateGiftCopy(
+        const { archive, files } = await generateGiftCopy(
           format,
           host.current,
           controller.signal,
-          (page) => setState({ format, page, snapshot, status: "working" })
+          (page) =>
+            setState({ format, page, snapshot: capture, status: "working" })
         );
         controller.signal.throwIfAborted();
-        for (const file of files) {
+        for (const { blob, ...file } of archive ? [archive, ...files] : files) {
           downloads.current.push({
             ...file,
-            url: URL.createObjectURL(file.blob),
+            url: URL.createObjectURL(blob),
           });
         }
-        setState({ files: downloads.current, format, status: "ready" });
+        setState({
+          downloads: downloads.current,
+          files: files.map(
+            ({ blob, name }) => new File([blob], name, { type: blob.type })
+          ),
+          format,
+          snapshot,
+          status: "ready",
+        });
       } catch {
         if (!controller.signal.aborted) {
           revokeDownloads(downloads.current);
@@ -187,7 +210,7 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
         activeExport.current = null;
       }
     },
-    [owner, pages, template]
+    [gifts, owner, template]
   );
 
   return (
@@ -215,7 +238,7 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
         >
           Generar PDF
         </Button>
-        <GiftLinksButton pages={pages} />
+        <GiftLinksButton gifts={gifts} />
       </div>
       {state.status === "working" && (
         <p className="mt-2 text-center font-semibold text-sm" role="status">
@@ -232,12 +255,16 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
           No se pudo generar la copia. Elige PNG o PDF para reintentar.
         </p>
       )}
-      {state.status === "ready" && (
+      {ready ? (
         <>
           <p className="sr-only" role="status">
             Tu copia está lista para compartir o descargar.
           </p>
-          <CopyDelivery downloads={state.files} format={state.format} />
+          <CopyDelivery
+            downloads={state.downloads}
+            files={state.files}
+            format={state.format}
+          />
           <div aria-hidden="true" className={styles.confetti}>
             {confetti.map((piece) => (
               <span
@@ -247,15 +274,15 @@ export function GiftCopyControls({ owner, pages, template }: CopySnapshot) {
             ))}
           </div>
         </>
-      )}
+      ) : null}
       {state.status === "working" &&
         createPortal(
           <div aria-hidden="true" className={styles.capture} inert ref={host}>
-            {state.snapshot.pages.map((gifts, index) => (
+            {state.snapshot.pages.map((pageGifts, index) => (
               <GiftCopyPage
                 capture
-                gifts={gifts}
-                key={gifts[0].id}
+                gifts={pageGifts}
+                key={pageGifts[0].id}
                 number={index + 1}
                 owner={state.snapshot.owner}
                 template={state.snapshot.template}
