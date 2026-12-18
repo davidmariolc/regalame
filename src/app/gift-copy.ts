@@ -74,7 +74,7 @@ export async function generateGiftCopy(
 ): Promise<GeneratedCopy> {
   const [pdf] = await Promise.all([
     format === "pdf" ? pdfDocument() : undefined,
-    prepareCopyPages(host),
+    prepareCopyPages(host, signal),
   ]);
   signal.throwIfAborted();
 

@@ -2,6 +2,12 @@ import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
 
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "share", { value: undefined });
+  });
+});
+
 async function download(page: Page, link: Locator, filename: string) {
   const [file] = await Promise.all([
     page.waitForEvent("download"),
@@ -29,23 +35,30 @@ test("descarga una página PNG de 1080 por 1350", async ({ page }) => {
   await form.getByRole("button", { name: "Guardar regalo" }).click();
   await page.getByRole("button", { name: "Vista previa" }).click();
   const preview = page.getByRole("dialog", { name: "Vista previa" });
-  await preview.getByRole("button", { name: "Generar PNG" }).click();
+  const delivery = preview.getByRole("region", {
+    name: "Compartir o descargar la copia",
+  });
+  await expect(
+    delivery.getByRole("button", { name: "Descargar mi lista" })
+  ).toBeVisible();
+  await expect(delivery.getByRole("button")).toHaveCount(1);
   expectPng(
     await download(
       page,
-      preview.getByRole("link", { exact: true, name: "Descargar PNG" }),
+      delivery.getByRole("button", { name: "Descargar mi lista" }),
       "regalame-pagina-01.png"
     )
   );
 });
 
-test("genera todas las páginas en orden y coloca los enlaces en el PDF", async ({
-  page,
-}, info) => {
+test("genera todas las páginas PNG en orden", async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const preview = page.getByRole("dialog", { name: "Vista previa" });
+  const downloadList = preview.getByRole("button", {
+    name: "Descargar mi lista",
+  });
   const countBySize = new Map([
     [1, 1],
     [6, 1],
@@ -54,21 +67,12 @@ test("genera todas las páginas en orden y coloca los enlaces en el PDF", async 
     [13, 3],
     [30, 5],
   ]);
-  const purchaseLinks = new Map([
-    [1, "https://tienda.example/abrigo"],
-    [7, "https://otra.example/botas?color=rojo%20claro"],
-    [30, "http://tienda.example/patines"],
-  ]);
 
   for (let number = 1; number <= 30; number += 1) {
     // biome-ignore lint/performance/noAwaitInLoops: Cada regalo pasa por el editor en el orden elegido.
     await page.getByRole("button", { name: "Agregar manualmente" }).click();
     const form = page.getByRole("dialog");
     await form.getByLabel("Nombre del regalo").fill(`Regalo ${number}`);
-    const purchaseLink = purchaseLinks.get(number);
-    if (purchaseLink) {
-      await form.getByLabel("Enlace de compra").fill(purchaseLink);
-    }
     await form.getByRole("button", { name: "Guardar regalo" }).click();
     await expect(form).toBeHidden();
 
@@ -77,19 +81,12 @@ test("genera todas las páginas en orden y coloca los enlaces en el PDF", async 
       continue;
     }
     await page.getByRole("button", { name: "Vista previa" }).click();
-    await preview.getByRole("button", { name: "Generar PNG" }).click();
     if (total === 1) {
-      expectPng(
-        await download(
-          page,
-          preview.getByRole("link", { exact: true, name: "Descargar PNG" }),
-          "regalame-pagina-01.png"
-        )
-      );
+      expectPng(await download(page, downloadList, "regalame-pagina-01.png"));
     } else {
       const archive = await download(
         page,
-        preview.getByRole("link", { name: "Descargar todos los PNG (ZIP)" }),
+        downloadList,
         "regalame-paginas.zip"
       );
       const images = unzipSync(archive);
@@ -108,46 +105,10 @@ test("genera todas las páginas en orden y coloca los enlaces en el PDF", async 
           name: "Página desplazable",
         });
         expect((await frame.boundingBox())?.height).toBeGreaterThan(150);
-      }
-      const lastPage = await download(
-        page,
-        preview.getByRole("link", { name: `Descargar PNG, página ${total}` }),
-        names[total - 1]
-      );
-      if (number === 30 && viewport) {
         await page.setViewportSize(viewport);
       }
-      expect(lastPage).toEqual(Buffer.from(images[names[total - 1]]));
     }
 
-    await preview.getByRole("button", { name: "Generar PDF" }).click();
-    const pdf = await download(
-      page,
-      preview.getByRole("link", { name: "Descargar PDF" }),
-      "regalame.pdf"
-    );
-    const content = pdf.toString("latin1");
-    expect(content.startsWith("%PDF-")).toBe(true);
-    expect(content.match(/\/Type \/Page\b/g)).toHaveLength(total);
-    expect(
-      content.match(/\/MediaBox \[0 0 810\.?0* 1012\.5\d*\]/g)
-    ).toHaveLength(total);
-    expect(
-      Array.from(
-        content.matchAll(/\/S \/URI \/URI \(([^)]+)\)/g),
-        ([, url]) => url
-      )
-    ).toEqual(
-      Array.from(purchaseLinks.entries())
-        .filter(([position]) => position <= number)
-        .map(([, url]) => url)
-    );
-    if (number === 30) {
-      await info.attach("copia-de-30-regalos", {
-        body: pdf,
-        contentType: "application/pdf",
-      });
-    }
     await preview.getByRole("button", { name: "Volver al editor" }).click();
   }
 });
@@ -227,7 +188,7 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   const png = () =>
     download(
       page,
-      preview.getByRole("link", { exact: true, name: "Descargar PNG" }),
+      preview.getByRole("button", { name: "Descargar mi lista" }),
       "regalame-pagina-01.png"
     );
   await open.click();
@@ -236,23 +197,12 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   for (const template of ["Clásica", "Bosque", "Nochebuena"]) {
     // biome-ignore lint/performance/noAwaitInLoops: La misma vista previa selecciona una plantilla por vez.
     await preview.getByRole("button", { name: template }).click();
-    await preview.getByRole("button", { name: "Generar PNG" }).click();
     const file = await png();
     originals.push(file);
     await comparePreview(page, paper, file);
-    await preview.getByRole("button", { name: "Generar PDF" }).click();
-    const pdf = await download(
-      page,
-      preview.getByRole("link", { name: "Descargar PDF" }),
-      "regalame.pdf"
-    );
     await info.attach(`${template}.png`, {
       body: file,
       contentType: "image/png",
-    });
-    await info.attach(`${template}.pdf`, {
-      body: pdf,
-      contentType: "application/pdf",
     });
   }
 
@@ -264,7 +214,6 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   await form.getByLabel("Nombre del regalo").fill("Botas para la nieve");
   await form.getByRole("button", { name: "Guardar cambios" }).click();
   await open.click();
-  await preview.getByRole("button", { name: "Generar PNG" }).click();
   const edited = await png();
   expect(edited.equals(original)).toBe(false);
   await comparePreview(page, paper, edited);
@@ -287,18 +236,15 @@ test("muestra el progreso y permite reintentar tras fallar una ilustración", as
   await page.getByRole("button", { name: "Vista previa" }).click();
 
   const preview = page.getByRole("dialog", { name: "Vista previa" });
-  const generate = preview.getByRole("button", { name: "Generar PNG" });
-  await generate.click();
-  await expect(preview.getByRole("status")).toHaveText(
-    "Preparando las páginas…"
-  );
-  await expect(generate).toBeDisabled();
+  const share = preview.getByRole("button", { name: "Compartir Mi lista" });
+  await expect(preview.getByRole("status")).toHaveText("Preparando la lista…");
+  await expect(share).toBeDisabled();
   blocked.resolve();
-  await expect(preview.getByRole("alert")).toContainText("reintentar");
+  await expect(preview.getByRole("alert")).toContainText("Compartir Mi lista");
   await page.unroute(picture);
-  await generate.click();
+  await share.click();
   await expect(
-    preview.getByRole("link", { exact: true, name: "Descargar PNG" })
+    preview.getByRole("button", { name: "Descargar mi lista" })
   ).toBeVisible();
   await expect(preview.getByRole("heading", { name: "Patines" })).toBeVisible();
 });

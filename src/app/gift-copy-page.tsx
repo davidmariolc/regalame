@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { cn } from "@/lib/utils";
 import styles from "./gift-preview.module.css";
 import type { Gift } from "./use-gift-list";
 import { useReducedMotion } from "./use-reduced-motion";
@@ -127,7 +126,6 @@ function PageGift({ capture, gift }: { capture: boolean; gift: Gift }) {
 
 export function GiftCopyPage({
   capture = false,
-  enlarged = false,
   gifts,
   number,
   owner,
@@ -135,7 +133,6 @@ export function GiftCopyPage({
   total,
 }: {
   capture?: boolean;
-  enlarged?: boolean;
   gifts: Gift[];
   number: number;
   owner: string;
@@ -147,7 +144,7 @@ export function GiftCopyPage({
   return (
     <article
       aria-label="Página de la vista previa"
-      className={cn(styles.paper, enlarged && styles.enlarged)}
+      className={styles.paper}
       data-template={template.id}
       style={capture ? { maxWidth: "none", width: copyWidth } : undefined}
     >

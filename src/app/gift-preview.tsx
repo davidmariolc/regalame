@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { type MouseEvent, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +28,6 @@ export function GiftPreview({
 }) {
   const [template, setTemplate] = useState<Template>(templates[0]);
   const [page, setPage] = useState(0);
-  const [enlarged, setEnlarged] = useState(false);
   const scrollArea = useRef<HTMLElement>(null);
   const pages = paginateGifts(gifts);
   const total = pages.length;
@@ -62,12 +54,7 @@ export function GiftPreview({
   const resetPage = useCallback((open: boolean) => {
     if (open) {
       setPage(0);
-      setEnlarged(false);
     }
-  }, []);
-  const toggleSize = useCallback(() => {
-    setEnlarged((currentSize) => !currentSize);
-    scrollArea.current?.scrollTo(0, 0);
   }, []);
 
   return (
@@ -124,10 +111,8 @@ export function GiftPreview({
           aria-label="Página desplazable"
           className="min-h-[min(15rem,55dvh)] overflow-auto rounded-2xl bg-muted/70 p-1.5 sm:p-3"
           ref={scrollArea}
-          tabIndex={enlarged ? 0 : undefined}
         >
           <GiftCopyPage
-            enlarged={enlarged}
             gifts={pages[current]}
             number={current + 1}
             owner={owner}
@@ -135,60 +120,41 @@ export function GiftPreview({
             total={total}
           />
         </section>
-        <div className="flex items-center justify-end gap-2">
-          {total > 1 && (
-            <nav
-              aria-label="Páginas de la copia"
-              className="grid flex-1 grid-cols-[1fr_auto_1fr] items-center gap-1"
-            >
-              <Button
-                aria-disabled={current === 0}
-                aria-label="Página anterior"
-                className="size-11 justify-self-start rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
-                onClick={navigate}
-                value={-1}
-                variant="ghost"
-              >
-                <ChevronLeft aria-hidden="true" />
-                <span className="hidden sm:inline">Anterior</span>
-              </Button>
-              <p
-                className="text-center font-extrabold text-sm tabular-nums"
-                role="status"
-              >
-                Página {current + 1} de {total}
-              </p>
-              <Button
-                aria-disabled={current === total - 1}
-                aria-label="Página siguiente"
-                className="size-11 justify-self-end rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
-                onClick={navigate}
-                value={1}
-                variant="ghost"
-              >
-                <span className="hidden sm:inline">Siguiente</span>
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </nav>
-          )}
-          <Button
-            aria-label={
-              enlarged ? "Ajustar vista previa" : "Ampliar vista previa"
-            }
-            className="h-11 rounded-full font-bold"
-            onClick={toggleSize}
-            variant="outline"
+        {total > 1 && (
+          <nav
+            aria-label="Páginas de la copia"
+            className="grid grid-cols-[1fr_auto_1fr] items-center gap-1"
           >
-            {enlarged ? (
-              <ZoomOut aria-hidden="true" />
-            ) : (
-              <ZoomIn aria-hidden="true" />
-            )}
-            <span className="max-[360px]:sr-only">
-              {enlarged ? "Ajustar" : "Ampliar"}
-            </span>
-          </Button>
-        </div>
+            <Button
+              aria-disabled={current === 0}
+              aria-label="Página anterior"
+              className="size-11 justify-self-start rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
+              onClick={navigate}
+              value={-1}
+              variant="ghost"
+            >
+              <ChevronLeft aria-hidden="true" />
+              <span className="hidden sm:inline">Anterior</span>
+            </Button>
+            <p
+              className="text-center font-extrabold text-sm tabular-nums"
+              role="status"
+            >
+              Página {current + 1} de {total}
+            </p>
+            <Button
+              aria-disabled={current === total - 1}
+              aria-label="Página siguiente"
+              className="size-11 justify-self-end rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
+              onClick={navigate}
+              value={1}
+              variant="ghost"
+            >
+              <span className="hidden sm:inline">Siguiente</span>
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </nav>
+        )}
         <GiftCopyControls gifts={gifts} owner={owner} template={template} />
       </DialogContent>
     </Dialog>

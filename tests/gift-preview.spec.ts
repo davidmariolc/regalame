@@ -20,11 +20,16 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
 
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   await expect(
+    preview.getByRole("button", { name: "Ampliar vista previa" })
+  ).toHaveCount(0);
+  await expect(
+    preview.getByRole("navigation", { name: "Páginas de la copia" })
+  ).toHaveCount(0);
+  await expect(
     preview.getByRole("heading", { name: "Mi lista de regalos navideños" })
   ).toBeVisible();
   await expect(preview.getByText("Con cariño, Luz")).toBeVisible();
   await expect(preview.getByText("Regálame", { exact: true })).toBeVisible();
-  await expect(preview.getByRole("status")).toHaveCount(0);
   await expect(preview.getByRole("img", { name: "Papá Noel" })).toBeVisible();
   const gift = preview.getByRole("listitem");
   const getSize = (element: HTMLElement) => [
@@ -121,7 +126,9 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
   });
   const next = preview.getByRole("button", { name: "Página siguiente" });
   const previous = preview.getByRole("button", { name: "Página anterior" });
-  const pageNumber = preview.getByRole("status");
+  const pageNumber = preview
+    .getByRole("navigation", { name: "Páginas de la copia" })
+    .getByRole("status");
   const description = "W".repeat(100);
   const store = "W".repeat(30);
   const names: string[] = [];
@@ -193,27 +200,6 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       expect(ratio).toBe(number === 6 ? 2 : 0.5);
       await expect(paper.getByText(description, { exact: true })).toBeVisible();
       await expect(paper.getByText(store, { exact: true })).toBeVisible();
-      if (number === 30) {
-        const zoom = preview.getByRole("button", {
-          name: "Ampliar vista previa",
-        });
-        await zoom.click();
-        const fit = preview.getByRole("button", {
-          name: "Ajustar vista previa",
-        });
-        await expect(fit).toBeVisible();
-        expect((await paper.boundingBox())?.width).toBeGreaterThanOrEqual(1080);
-        await expectReadablePage(paper, names.slice(24));
-        const textSize = await paper
-          .getByText(description, { exact: true })
-          .evaluate((text) =>
-            Number.parseFloat(getComputedStyle(text).fontSize)
-          );
-        expect(textSize).toBeGreaterThanOrEqual(16);
-        await fit.click();
-        await expect(zoom).toBeVisible();
-        await expectReadablePage(paper, names.slice(24));
-      }
     }
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();

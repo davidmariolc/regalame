@@ -167,10 +167,11 @@ function paintPageElement(
   context.restore();
 }
 
-async function decodeImage(image: HTMLImageElement) {
+async function decodeImage(image: HTMLImageElement, signal: AbortSignal) {
   try {
     await image.decode();
   } catch (error) {
+    signal.throwIfAborted();
     if (!image.hasAttribute("data-gift-photo")) {
       throw error;
     }
@@ -180,11 +181,14 @@ async function decodeImage(image: HTMLImageElement) {
   }
 }
 
-export async function prepareCopyPages(host: HTMLElement) {
+export async function prepareCopyPages(host: HTMLElement, signal: AbortSignal) {
   await Promise.all([
     document.fonts.ready,
-    ...Array.from(host.querySelectorAll("img"), decodeImage),
+    ...Array.from(host.querySelectorAll("img"), (image) =>
+      decodeImage(image, signal)
+    ),
   ]);
+  signal.throwIfAborted();
   for (const slot of host.querySelectorAll<HTMLElement>(
     `.${styles.giftText}`
   )) {
