@@ -34,6 +34,14 @@ Antes de la primera prueba, instala Chromium con `npx playwright install chromiu
 
 Ejecuta `npm run build` y publica todo el contenido de `out/` en la raíz del dominio, incluida la carpeta `_next/`. El alojamiento solo necesita servir archivos estáticos. Para inspeccionar el resultado localmente, ejecuta `npm run preview` y abre la raíz en el navegador.
 
+### GitHub Pages
+
+En **Settings → Pages** del repositorio, selecciona **GitHub Actions** como origen de publicación. Configura el dominio definitivo y sus registros DNS. Cuando GitHub emita el certificado, activa **Enforce HTTPS**. La lista de cada persona se guarda en el navegador y queda asociada a ese dominio. [Configurar un dominio personalizado en GitHub Pages](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
+
+El flujo **Publicar Regálame** se ejecuta con cada push a `main`. Instala con `npm ci`, comprueba lint, formato y tipos, y ejecuta `npm test`, que compila y prueba la exportación. Si todo pasa y Pages tiene el dominio con HTTPS activo, publica el mismo `out/` que se probó. Para iniciar el primer despliegue después de configurar el dominio, también puedes ejecutar el flujo manualmente desde **Actions** sobre `main`.
+
+La ejecución exitosa en **Actions** muestra el commit y la URL que se publicaron. Para volver a una versión anterior, abre su ejecución exitosa y elige **Re-run all jobs**. GitHub vuelve a ejecutar el flujo con el mismo commit durante los primeros 30 días. Si la ejecución es más antigua, revierte en `main` los cambios posteriores a la versión que quieres restaurar para que el flujo la vuelva a publicar. [Volver a ejecutar un flujo de GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+
 ## Verificación de la [issue #2](https://github.com/davidmariolc/regalame/issues/2)
 
 El 17 de diciembre de 2026, con Node.js 24.13.0 y npm 11.21.0, pasaron `npm ci`, `npm run lint`, `npm run format:check`, `npm run check`, `npm run typecheck` y `npm run build`. Next.js prerenderizó la ruta `/`.

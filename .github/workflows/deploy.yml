@@ -1,0 +1,77 @@
+name: Publicar Regálame
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Verificar y empaquetar el sitio
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+    outputs:
+      artifact: ${{ env.PAGES_ARTIFACT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+
+      - name: Subir la exportación verificada
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          name: ${{ env.PAGES_ARTIFACT }}
+          path: out
+
+  deploy:
+    name: Publicar en producción
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Comprobar el dominio y HTTPS en GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pages_ready=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '
+            .build_type == "workflow"
+            and (.cname // "" | length > 0)
+            and .https_enforced == true
+          ') || pages_ready=false
+
+          if [[ "$pages_ready" != true ]]; then
+            echo '::error::En Settings → Pages, selecciona GitHub Actions y configura el dominio definitivo con Enforce HTTPS.'
+            exit 1
+          fi
+
+      - name: Desplegar el artefacto verificado
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact }}
