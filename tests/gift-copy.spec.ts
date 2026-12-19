@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { addGiftButton } from "./gift-actions";
+import { addGiftButton, nextStep } from "./gift-actions";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -33,7 +33,7 @@ test("descarga una página PNG de 1080 por 1350", async ({ page }) => {
   await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Abrigo");
-  await form.getByRole("button", { name: "Guardar regalo" }).click();
+  await form.getByRole("button", { name: "Guardar ahora" }).click();
   await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
   const preview = page.getByRole("dialog", { name: "Vista previa" });
   const delivery = preview.getByRole("region", {
@@ -74,7 +74,7 @@ test("genera todas las páginas PNG en orden", async ({ page }) => {
     await addGiftButton(page).click();
     const form = page.getByRole("dialog");
     await form.getByLabel("Nombre del regalo").fill(`Regalo ${number}`);
-    await form.getByRole("button", { name: "Guardar regalo" }).click();
+    await form.getByRole("button", { name: "Guardar ahora" }).click();
     await expect(form).toBeHidden();
 
     const total = countBySize.get(number);
@@ -169,8 +169,9 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Abrigo para Navidad");
+  await nextStep(page);
   await form.getByLabel("Descripción").fill("Verde, con bolsillos y capucha");
-  await form.getByLabel("Tienda").fill("Casa de invierno");
+
   await form.getByLabel("Subir foto").setInputFiles({
     buffer: Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#a4186b"/></svg>'
@@ -181,6 +182,8 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
   await expect(
     form.getByRole("img", { name: "Foto del regalo" })
   ).toBeVisible();
+  await nextStep(page);
+  await form.getByLabel("Tienda").fill("Casa de invierno");
   await form.getByRole("button", { name: "Guardar regalo" }).click();
 
   const open = page.getByRole("button", { name: "Ver mi lista de regalos" });
@@ -234,7 +237,7 @@ test("muestra el progreso y permite reintentar tras fallar una ilustración", as
   await addGiftButton(page).click();
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill("Patines");
-  await form.getByRole("button", { name: "Guardar regalo" }).click();
+  await form.getByRole("button", { name: "Guardar ahora" }).click();
   await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
 
   const preview = page.getByRole("dialog", { name: "Vista previa" });

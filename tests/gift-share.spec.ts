@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { addGiftButton } from "./gift-actions";
+import { addGiftButton, nextStep } from "./gift-actions";
 
 declare global {
   interface Window {
@@ -21,9 +21,13 @@ async function addGift(page: Page, name: string, link?: string) {
   const form = page.getByRole("dialog");
   await form.getByLabel("Nombre del regalo").fill(name);
   if (link) {
+    await nextStep(page);
+    await nextStep(page);
     await form.getByLabel("Enlace de compra").fill(link);
   }
-  await form.getByRole("button", { name: "Guardar regalo" }).click();
+  await form
+    .getByRole("button", { name: link ? "Guardar regalo" : "Guardar ahora" })
+    .click();
   await expect(form).toBeHidden();
 }
 
