@@ -47,6 +47,13 @@ export function GiftList() {
     { from: HTMLButtonElement; id: string } | undefined
   >(undefined);
   const [removed, setRemoved] = useState<RemovedGift>();
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const toggleOptions = useCallback((event: MouseEvent<HTMLButtonElement>) => {
+    const id = event.currentTarget.value;
+    setExpanded((ids) =>
+      ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]
+    );
+  }, []);
   const [enteringLink, setEnteringLink] = useState(false);
   const toggleLink = useCallback(
     () => setEnteringLink((active) => !active),
@@ -87,6 +94,7 @@ export function GiftList() {
     async (gift: Gift, button: HTMLButtonElement) => {
       const deletion = await removeGift(gift.id);
       if (deletion) {
+        setExpanded((ids) => ids.filter((id) => id !== gift.id));
         setRemoved(deletion);
         setAnnouncement(`Eliminaste ${deletion.gift.name}.`);
         setFocus({ from: button, id: "undo-gift" });
@@ -113,6 +121,7 @@ export function GiftList() {
         setFocus({ from: button, id: "gift-list-title" });
         return;
       }
+      setExpanded((ids) => [...ids, removed.gift.id]);
       setAnnouncement(`Recuperaste ${removed.gift.name}.`);
       setFocus({ from: button, id: removeGiftButtonId(removed.gift.id) });
     },
@@ -123,6 +132,7 @@ export function GiftList() {
     await clearList();
     setEnteringLink(false);
     setRemoved(undefined);
+    setExpanded([]);
     setAnnouncement("Limpiaste tu lista.");
   }, [clearList]);
 
@@ -247,13 +257,15 @@ export function GiftList() {
         <ol className="mt-6 grid w-full gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {gifts.map((gift, index) => (
             <GiftCard
-              first={index === 0}
+              expanded={expanded.includes(gift.id)}
               gift={gift}
               key={gift.id}
               last={index === gifts.length - 1}
               onMove={move}
               onRemove={remove}
               onSave={saveGift}
+              onToggle={toggleOptions}
+              position={index + 1}
             />
           ))}
         </ol>

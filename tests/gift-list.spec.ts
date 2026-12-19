@@ -63,7 +63,7 @@ test("permite corregir el nombre y el enlace de compra sin perder los detalles",
   const gift = page.getByRole("listitem");
   await expect(gift.getByRole("heading")).toHaveText("Abrigo");
   await expect(gift.getByText("Verde, talla M")).toBeVisible();
-  await expect(gift.getByText("Bosque")).toBeVisible();
+  await expect(gift.getByRole("link", { name: "Bosque" })).toBeVisible();
   await expect(gift.getByRole("link")).toHaveAttribute(
     "href",
     "https://ejemplo.com/abrigo"
@@ -131,6 +131,14 @@ test.describe("gestiona el orden de la lista", () => {
     const gifts = page.getByRole("listitem");
     const blue = gifts.filter({ hasText: "Azul" });
     const up = blue.getByRole("button", { name: "Subir Abrigo" });
+    const options = blue.getByRole("button", {
+      name: "Más opciones de Abrigo",
+    });
+    await expect(options).toHaveAttribute("aria-expanded", "false");
+    await expect(up).toBeHidden();
+    await options.press("Enter");
+    await expect(options).toHaveAttribute("aria-expanded", "true");
+    await expect(blue.getByText("02", { exact: true })).toBeVisible();
     await up.press("Enter");
     await expect(
       gifts.first().getByText("Azul", { exact: true })
@@ -138,12 +146,18 @@ test.describe("gestiona el orden de la lista", () => {
     await expect(up).toBeDisabled();
     await expect(up).toBeFocused();
 
-    await gifts
-      .filter({ hasText: "Verde" })
-      .getByRole("button", { name: "Bajar Abrigo" })
-      .tap();
+    await expect(blue.getByText("01", { exact: true })).toBeVisible();
+    await options.tap();
+    await expect(up).toBeHidden();
+
+    const green = gifts.filter({ hasText: "Verde" });
+    await green.getByRole("button", { name: "Más opciones de Abrigo" }).tap();
+    await green.getByRole("button", { name: "Bajar Abrigo" }).tap();
     await expect(gifts.nth(1).getByRole("heading")).toHaveText("Libro");
     const remove = gifts.getByRole("button", { name: "Eliminar Libro" });
+    await page
+      .getByRole("button", { name: "Más opciones de Libro" })
+      .press("Enter");
     await remove.press("Enter");
     await expect(gifts.getByRole("heading")).toHaveText(["Abrigo", "Abrigo"]);
     const undo = page.getByRole("button", { name: "Deshacer" });
@@ -238,6 +252,7 @@ test("el último regalo se puede recuperar o eliminar antes de agregar otro", as
   await saveGift(page, "Libro");
   const remove = page.getByRole("button", { name: "Eliminar Libro" });
   const undo = page.getByRole("button", { name: "Deshacer" });
+  await page.getByRole("button", { name: "Más opciones de Libro" }).click();
   await remove.click();
   await expect(
     page.getByRole("button", { name: "Anotar mi primer regalo" })
@@ -268,6 +283,7 @@ test("limpiar mi lista pide confirmación y permite empezar de nuevo", async ({
   await saveGift(page, "Bicicleta");
   await addGiftButton(page).click();
   await saveGift(page, "Libro");
+  await page.getByRole("button", { name: "Más opciones de Libro" }).click();
   await page.getByRole("button", { name: "Eliminar Libro" }).click();
   const undo = page.getByRole("button", { name: "Deshacer" });
   await expect(undo).toBeVisible();
@@ -326,6 +342,7 @@ test("limpiar la lista invalida el deshacer pendiente de otra pestaña", async (
   await saveGift(page, "Libro");
   const second = await context.newPage();
   await second.goto("/");
+  await page.getByRole("button", { name: "Más opciones de Libro" }).click();
   await page.getByRole("button", { name: "Eliminar Libro" }).click();
   const undo = page.getByRole("button", { name: "Deshacer" });
   await expect(undo).toBeVisible();
@@ -403,6 +420,7 @@ test("al llegar al límite permite editar y agregar otro regalo si se libera un 
   await expect(gifts).toHaveCount(30);
   await expect(gifts.last().getByRole("heading")).toHaveText("Libro");
   await expect(addGiftButton(page)).toBeDisabled();
+  await page.getByRole("button", { name: "Más opciones de Libro" }).click();
   await gifts.last().getByRole("button", { name: "Eliminar Libro" }).click();
   await expect(gifts).toHaveCount(29);
   await expect(addGiftButton(page)).toBeEnabled();
