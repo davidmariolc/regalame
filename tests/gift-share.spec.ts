@@ -123,6 +123,9 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
   await page.evaluate(() => {
     window.delayNextWrite = true;
   });
+  await page
+    .getByRole("button", { name: "Más opciones de Libro" })
+    .press("Enter");
   await page.getByRole("button", { name: "Subir Libro" }).press("Enter");
   await page.waitForFunction(() => typeof window.releaseWrite === "function");
 
