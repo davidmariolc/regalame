@@ -1,4 +1,13 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Maximize2,
+  Minimize2,
+} from "lucide-react";
+import Image from "next/image";
 import { type MouseEvent, useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -8,7 +17,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
 import { GiftCopyControls } from "./gift-copy-controls";
 import {
   GiftCopyPage,
@@ -28,6 +36,7 @@ export function GiftPreview({
 }) {
   const [template, setTemplate] = useState<Template>(templates[0]);
   const [page, setPage] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const scrollArea = useRef<HTMLElement>(null);
   const pages = paginateGifts(gifts);
   const total = pages.length;
@@ -51,14 +60,28 @@ export function GiftPreview({
       setTemplate(selected);
     }
   }, []);
-  const resetPage = useCallback((open: boolean) => {
+  const toggleZoom = useCallback(() => {
+    scrollArea.current?.scrollTo(0, 0);
+    setExpanded((value) => !value);
+  }, []);
+  const handleEscape = useCallback(
+    (event: KeyboardEvent) => {
+      if (expanded) {
+        event.preventDefault();
+        toggleZoom();
+      }
+    },
+    [expanded, toggleZoom]
+  );
+  const resetPreview = useCallback((open: boolean) => {
     if (open) {
       setPage(0);
+      setExpanded(false);
     }
   }, []);
 
   return (
-    <Dialog onOpenChange={resetPage}>
+    <Dialog onOpenChange={resetPreview}>
       <DialogTrigger asChild>
         <Button
           className="mt-3 h-12 rounded-full px-6 font-extrabold text-base"
@@ -70,91 +93,118 @@ export function GiftPreview({
       </DialogTrigger>
       <DialogContent
         aria-describedby={undefined}
-        className="flex max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto rounded-3xl p-3 sm:max-w-[38rem] sm:p-5"
+        className={styles.preview}
+        data-expanded={expanded}
+        onEscapeKeyDown={handleEscape}
+        overlayClassName="bg-[#0e292277] backdrop-blur-[5px]"
         showCloseButton={false}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <DialogTitle className="font-black text-xl tracking-tight sm:text-2xl">
+        <header className={styles.heading}>
+          <DialogClose
+            aria-label="Volver al editor"
+            className={styles.back}
+            title="Volver al editor"
+          >
+            <ArrowLeft aria-hidden="true" size={19} />
+            <span>Volver al editor</span>
+          </DialogClose>
+          <DialogTitle className={styles.previewTitle}>
             Vista previa
           </DialogTitle>
-          <DialogClose asChild>
-            <Button
-              className="h-11 rounded-full px-3 font-bold"
-              variant="ghost"
+          <p className={styles.count}>
+            {gifts.length} {gifts.length === 1 ? "regalo" : "regalos"} · {total}{" "}
+            {total === 1 ? "página" : "páginas"}
+          </p>
+        </header>
+        <div className={styles.board}>
+          <section
+            aria-label="Página desplazable"
+            className={styles.viewport}
+            ref={scrollArea}
+          >
+            <GiftCopyPage
+              gifts={pages[current]}
+              number={current + 1}
+              owner={owner}
+              template={template}
+              total={total}
+            />
+          </section>
+          <div className={styles.tools}>
+            <button
+              aria-label={expanded ? "Reducir vista" : "Ampliar vista previa"}
+              className={styles.zoom}
+              onClick={toggleZoom}
+              title={expanded ? "Reducir vista" : "Ampliar vista previa"}
+              type="button"
             >
-              <ArrowLeft aria-hidden="true" />
-              Volver al editor
-            </Button>
-          </DialogClose>
-        </div>
-        <fieldset className="grid min-w-0 grid-cols-3 gap-1.5 sm:gap-2">
-          <legend className="sr-only">Plantilla navideña</legend>
-          {templates.map((option) => (
-            <Button
-              aria-pressed={option.id === template.id}
-              className={cn(
-                styles.templateButton,
-                "h-11 min-w-0 gap-1.5 rounded-full px-1.5 font-extrabold text-xs sm:gap-2 sm:text-sm"
+              {expanded ? (
+                <>
+                  <Minimize2 aria-hidden="true" size={17} /> Reducir vista
+                </>
+              ) : (
+                <Maximize2 aria-hidden="true" size={17} />
               )}
+            </button>
+            {total > 1 && (
+              <nav aria-label="Páginas de la copia" className={styles.paging}>
+                <button
+                  aria-disabled={current === 0}
+                  aria-label="Página anterior"
+                  onClick={navigate}
+                  type="button"
+                  value={-1}
+                >
+                  <ChevronLeft aria-hidden="true" size={19} />
+                </button>
+                <p role="status">
+                  Página {current + 1} de {total}
+                </p>
+                <button
+                  aria-disabled={current === total - 1}
+                  aria-label="Página siguiente"
+                  onClick={navigate}
+                  type="button"
+                  value={1}
+                >
+                  <ChevronRight aria-hidden="true" size={19} />
+                </button>
+              </nav>
+            )}
+          </div>
+        </div>
+        <fieldset className={styles.options}>
+          <legend>Plantilla navideña</legend>
+          {templates.map((option) => (
+            <button
+              aria-pressed={option.id === template.id}
+              className={styles.templateButton}
               data-template={option.id}
               key={option.id}
               onClick={selectTemplate}
+              type="button"
               value={option.id}
-              variant="outline"
             >
-              <span aria-hidden="true" className={styles.swatch} />
+              <Image
+                alt=""
+                height={72}
+                src={`/plantillas/${option.id}.webp`}
+                width={72}
+              />
               {option.name}
-            </Button>
+              <span aria-hidden="true" className={styles.palette}>
+                <i />
+                <i />
+                <i />
+              </span>
+              <span aria-hidden="true" className={styles.tick}>
+                {option.id === template.id && (
+                  <Check size={14} strokeWidth={3} />
+                )}
+              </span>
+            </button>
           ))}
         </fieldset>
-        <section
-          aria-label="Página desplazable"
-          className="min-h-[min(15rem,55dvh)] overflow-auto rounded-2xl bg-muted/70 p-1.5 sm:p-3"
-          ref={scrollArea}
-        >
-          <GiftCopyPage
-            gifts={pages[current]}
-            number={current + 1}
-            owner={owner}
-            template={template}
-            total={total}
-          />
-        </section>
-        {total > 1 && (
-          <nav
-            aria-label="Páginas de la copia"
-            className="grid grid-cols-[1fr_auto_1fr] items-center gap-1"
-          >
-            <Button
-              aria-disabled={current === 0}
-              aria-label="Página anterior"
-              className="size-11 justify-self-start rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
-              onClick={navigate}
-              value={-1}
-              variant="ghost"
-            >
-              <ChevronLeft aria-hidden="true" />
-              <span className="hidden sm:inline">Anterior</span>
-            </Button>
-            <p
-              className="text-center font-extrabold text-sm tabular-nums"
-              role="status"
-            >
-              Página {current + 1} de {total}
-            </p>
-            <Button
-              aria-disabled={current === total - 1}
-              aria-label="Página siguiente"
-              className="size-11 justify-self-end rounded-full px-0 font-bold aria-disabled:opacity-50 sm:w-auto sm:px-3"
-              onClick={navigate}
-              value={1}
-              variant="ghost"
-            >
-              <span className="hidden sm:inline">Siguiente</span>
-              <ChevronRight aria-hidden="true" />
-            </Button>
-          </nav>
-        )}
         <GiftCopyControls gifts={gifts} owner={owner} template={template} />
       </DialogContent>
     </Dialog>

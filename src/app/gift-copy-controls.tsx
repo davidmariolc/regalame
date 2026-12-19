@@ -164,11 +164,11 @@ export function GiftCopyControls({
   return (
     <section
       aria-label="Compartir o descargar la copia"
-      className="shrink-0 border-t pt-3"
+      className={styles.delivery}
     >
       <Button
         aria-disabled={preparing || delivery === "sharing"}
-        className="h-11 w-full rounded-full font-extrabold aria-disabled:opacity-50 motion-reduce:transition-none"
+        className="h-12 w-full rounded-full font-black text-[15px] aria-disabled:opacity-50 motion-reduce:transition-none"
         onClick={deliver}
         type="button"
         variant="secondary"
@@ -181,14 +181,14 @@ export function GiftCopyControls({
         {downloading ? "Descargar mi lista" : "Compartir Mi lista"}
       </Button>
       {preparing ? (
-        <p className="mt-2 text-center font-semibold text-sm" role="status">
+        <p className="mt-2 text-center font-semibold text-xs" role="status">
           {page
             ? `Preparando la lista · Página ${page} de ${total}`
             : "Preparando la lista…"}
         </p>
       ) : null}
       {downloading ? (
-        <p className="mt-2 text-center text-sm" role="status">
+        <p className="mt-2 text-center font-semibold text-xs" role="status">
           {delivery === "unavailable"
             ? "Este dispositivo no puede compartir estos archivos. Puedes descargar la copia."
             : "No se pudo compartir la copia. Puedes descargarla."}
