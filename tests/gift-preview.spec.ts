@@ -20,9 +20,7 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await open.click();
 
   const preview = page.getByRole("dialog", { name: "Vista previa" });
-  await expect(
-    preview.getByRole("button", { name: "Ampliar vista previa" })
-  ).toHaveCount(0);
+  await expect(preview.getByText("1 regalo · 1 página")).toBeVisible();
   await expect(
     preview.getByRole("navigation", { name: "Páginas de la copia" })
   ).toHaveCount(0);
@@ -66,6 +64,19 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await expect(gift.getByRole("heading", { name: "Abrigo" })).toBeVisible();
   await expect(gift.getByText("Verde, talla M")).toBeVisible();
   await expect(gift.getByText("Casa de invierno")).toBeVisible();
+  const zoom = preview.getByRole("button", { name: "Ampliar vista previa" });
+  await zoom.press("Enter");
+  await expect(
+    preview.getByRole("button", { name: "Reducir vista" })
+  ).toBeFocused();
+  expect((await gift.evaluate(getSize))[0]).toBeGreaterThan(original[0]);
+  await expect(gift.getByText("Verde, talla M")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(zoom).toBeFocused();
+  await expect(
+    preview.getByRole("button", { name: "Nochebuena", pressed: true })
+  ).toBeVisible();
+  expect(await gift.evaluate(getSize)).toEqual(original);
   await preview.getByRole("button", { name: "Volver al editor" }).click();
   await expect(preview).toBeHidden();
   await expect(open).toBeFocused();
@@ -193,7 +204,13 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       }
       await expect(next).toBeDisabled();
       if (number === 7) {
+        await preview
+          .getByRole("button", { name: "Ampliar vista previa" })
+          .click();
+        await expect(pageNumber).toHaveText("Página 2 de 2");
         await previous.click();
+        await preview.getByRole("button", { name: "Reducir vista" }).click();
+        await expect(pageNumber).toHaveText("Página 1 de 2");
         await expectReadablePage(paper, names.slice(0, 6));
       }
     }
