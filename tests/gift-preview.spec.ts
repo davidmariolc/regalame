@@ -1,5 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
-import { addGiftButton } from "./gift-actions";
+import { addGiftButton, nextStep } from "./gift-actions";
 
 test("permite previsualizar una lista firmada y cambiar de plantilla sin modificar los regalos", async ({
   page,
@@ -12,7 +12,9 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   await page.getByLabel("Tu nombre").fill("Luz");
   await addGiftButton(page).click();
   await page.getByLabel("Nombre del regalo").fill("Abrigo");
+  await nextStep(page);
   await page.getByLabel("Descripción").fill("Verde, talla M");
+  await nextStep(page);
   await page.getByLabel("Tienda").fill("Casa de invierno");
   await page.getByRole("button", { name: "Guardar regalo" }).click();
   await open.click();
@@ -144,8 +146,9 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       const dimensions =
         number === 1 ? 'width="600" height="300"' : 'width="300" height="600"';
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" ${dimensions}><rect width="100%" height="100%" fill="green"/></svg>`;
+      await nextStep(page);
       await form.getByLabel("Descripción").fill(description);
-      await form.getByLabel("Tienda").fill(store);
+
       await form.getByLabel("Subir foto").setInputFiles({
         buffer: Buffer.from(svg),
         mimeType: "image/svg+xml",
@@ -154,8 +157,14 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       await expect(
         form.getByRole("img", { name: "Foto del regalo" })
       ).toBeVisible();
+      await nextStep(page);
+      await form.getByLabel("Tienda").fill(store);
     }
-    await form.getByRole("button", { name: "Guardar regalo" }).click();
+    await form
+      .getByRole("button", {
+        name: hasPhoto ? "Guardar regalo" : "Guardar ahora",
+      })
+      .click();
     await expect(form).toBeHidden();
 
     if (![1, 2, 5, 6, 7, 30].includes(number)) {

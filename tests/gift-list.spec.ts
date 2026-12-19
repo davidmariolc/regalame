@@ -1,10 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
-import { addGiftButton } from "./gift-actions";
+import { addGiftButton, nextStep, previousStep } from "./gift-actions";
 
 async function saveGift(page: Page, name: string) {
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nombre del regalo").fill(name);
-  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -27,6 +27,35 @@ test("la lista vacía invita a agregar el primer regalo con solo el nombre", asy
   ).toBeVisible();
 });
 
+test("la guía mueve el foco entre pasos y conserva los detalles al volver con el teclado", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addGiftButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Agregar regalo" });
+  const name = dialog.getByLabel("Nombre del regalo");
+  const description = dialog.getByLabel("Descripción");
+  await expect(dialog.getByText("Paso 1 de 3")).toBeVisible();
+  await expect(name).toBeFocused();
+  await name.fill("Bicicleta");
+  await name.press("Enter");
+  await expect(dialog.getByText("Paso 2 de 3")).toBeVisible();
+  await expect(description).toBeFocused();
+  await description.fill("Con cesta");
+  await dialog.getByRole("button", { name: "Continuar" }).press("Enter");
+  await expect(dialog.getByText("Paso 3 de 3")).toBeVisible();
+  const store = dialog.getByLabel("Tienda");
+  await expect(store).toBeFocused();
+  await store.fill("Bici Sur");
+  await dialog.getByRole("button", { name: "Volver" }).press("Enter");
+  await expect(description).toBeFocused();
+  await expect(description).toHaveValue("Con cesta");
+  await dialog.getByRole("button", { name: "Guardar ahora" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("listitem")).toContainText("Bici Sur");
+  await expect(addGiftButton(page)).toBeFocused();
+});
+
 test("permite corregir el nombre y el enlace de compra sin perder los detalles", async ({
   page,
 }) => {
@@ -37,14 +66,23 @@ test("permite corregir el nombre y el enlace de compra sin perder los detalles",
   const link = dialog.getByLabel("Enlace de compra");
   const submit = dialog.getByRole("button", { name: "Guardar regalo" });
   await name.fill("   ");
-  await dialog.getByLabel("Descripción").fill("Verde, talla M");
-  await dialog.getByLabel("Tienda").fill("Bosque");
-  await link.fill("ftp://ejemplo.com");
-  await submit.click();
+  await nextStep(page);
   await expect(name).toHaveAccessibleDescription(
     "Escribe el nombre del regalo."
   );
+  await expect(name).toBeFocused();
   await name.fill("  Abrigo  ");
+  await nextStep(page);
+  await dialog.getByLabel("Descripción").fill("Verde, talla M");
+  await nextStep(page);
+  await dialog.getByLabel("Tienda").fill("Bosque");
+  await link.fill("ftp://ejemplo.com");
+  await previousStep(page);
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
+  await expect(link).toBeFocused();
+  await expect(link).toHaveAccessibleDescription(
+    "Usa una dirección válida que empiece por http:// o https://."
+  );
   for (const address of [
     "javascript:alert(1)",
     "ejemplo.com",
@@ -80,17 +118,24 @@ test("edita un regalo con sus datos actuales y permite cancelar sin guardarlos",
   const description = dialog.getByLabel("Descripción");
   const store = dialog.getByLabel("Tienda");
   const link = dialog.getByLabel("Enlace de compra");
+  await name.fill("Abrigo");
+  await nextStep(page);
   await description.fill("Verde, talla M");
+  await nextStep(page);
   await store.fill("Bosque");
   await link.fill("https://ejemplo.com/abrigo");
-  await saveGift(page, "Abrigo");
+  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
 
   const edit = page.getByRole("button", { name: "Editar Abrigo" });
   await edit.click();
   await expect(name).toHaveValue("Abrigo");
+  await nextStep(page);
   await expect(description).toHaveValue("Verde, talla M");
+  await nextStep(page);
   await expect(store).toHaveValue("Bosque");
   await expect(link).toHaveValue("https://ejemplo.com/abrigo");
+  await previousStep(page);
+  await previousStep(page);
   await name.fill("Regalo descartado");
   await dialog.getByRole("button", { name: "Cancelar" }).click();
   await expect(dialog).toBeHidden();
@@ -98,6 +143,7 @@ test("edita un regalo con sus datos actuales y permite cancelar sin guardarlos",
 
   await edit.click();
   await expect(name).toHaveValue("Abrigo");
+  await nextStep(page);
   await description.fill("Verde, talla L");
   await dialog.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(dialog).toBeHidden();
@@ -114,17 +160,25 @@ test.describe("gestiona el orden de la lista", () => {
   }) => {
     await page.goto("/");
     await addGiftButton(page).click();
+    await page.getByLabel("Nombre del regalo").fill("Abrigo");
+    await nextStep(page);
     await page.getByLabel("Descripción").fill("Verde");
-    await saveGift(page, "Abrigo");
+    await page.getByRole("button", { name: "Guardar ahora" }).click();
     await addGiftButton(page).click();
+    await page.getByLabel("Nombre del regalo").fill("Abrigo");
+    await nextStep(page);
     await page.getByLabel("Descripción").fill("Azul");
-    await saveGift(page, "Abrigo");
+    await page.getByRole("button", { name: "Guardar ahora" }).click();
     await addGiftButton(page).click();
+    await page.getByLabel("Nombre del regalo").fill("Novela");
+    await nextStep(page);
+    await nextStep(page);
     await page.getByLabel("Tienda").fill("Librería");
     await page.getByLabel("Enlace de compra").fill("https://ejemplo.com/libro");
-    await saveGift(page, "Novela");
+    await page.getByRole("button", { name: "Guardar regalo" }).click();
     await page.getByRole("button", { name: "Editar Novela" }).click();
     await page.getByLabel("Nombre del regalo").fill("Libro");
+    await nextStep(page);
     await page.getByLabel("Descripción").fill("Edición ilustrada");
     await page.getByRole("button", { name: "Guardar cambios" }).click();
 
@@ -199,9 +253,12 @@ test("respeta los límites de texto de la lista y del regalo", async ({
   await expect(owner).toHaveValue("A".repeat(30));
   await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nombre del regalo").fill("R".repeat(61));
+  await nextStep(page);
   await dialog.getByLabel("Descripción").fill("D".repeat(101));
+  await nextStep(page);
   await dialog.getByLabel("Tienda").fill("T".repeat(31));
-  await saveGift(page, "R".repeat(61));
+  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
   const gift = page.getByRole("listitem");
   await expect(gift.getByRole("heading")).toHaveText("R".repeat(60));
   await expect(gift.getByText("D".repeat(100), { exact: true })).toBeVisible();
@@ -220,12 +277,16 @@ test("al recargar recupera automáticamente la lista de este navegador", async (
   const owner = page.getByLabel("Tu nombre");
   await owner.fill("Luz");
   await addGiftButton(page).click();
+  await page.getByLabel("Nombre del regalo").fill("Zapatillas");
+  await nextStep(page);
   await page.getByLabel("Descripción").fill("Talla 38");
+  await nextStep(page);
   await page.getByLabel("Tienda").fill("Bosque");
   await page
     .getByLabel("Enlace de compra")
     .fill("http://ejemplo.com/zapatillas");
-  await saveGift(page, "Zapatillas");
+  await page.getByRole("button", { name: "Guardar regalo" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.reload();
   await expect(
     page.getByText("Tu lista se guarda en este navegador.")

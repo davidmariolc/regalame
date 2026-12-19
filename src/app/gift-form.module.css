@@ -1,0 +1,135 @@
+.guide,
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.guide {
+  text-align: center;
+}
+.guide header,
+.summary {
+  font-size: 14px;
+  color: var(--color-muted-foreground);
+}
+.progress {
+  display: flex;
+  gap: 4px;
+  width: 100px;
+  margin: 8px auto 2px;
+}
+.progress span {
+  flex: 1;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 8px;
+}
+.progress [data-filled="true"] {
+  background: var(--color-primary);
+}
+.step {
+  text-align: left;
+}
+.step > img {
+  height: 94px;
+  margin: auto;
+  object-fit: contain;
+}
+.step h2 {
+  font-size: clamp(23px, 4vw, 28px);
+  font-weight: 950;
+  line-height: 1.16;
+  text-align: center;
+  letter-spacing: -0.035em;
+}
+.summary {
+  margin-top: -6px;
+  font-weight: 650;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 13px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 23px;
+  resize: vertical;
+  background: white;
+  border: 1px solid #bcc8bc;
+  border-radius: 13px;
+  box-shadow: 0 1px 2px #163e3309;
+}
+.input::placeholder {
+  font-weight: 550;
+  color: #657870;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--color-ring);
+  box-shadow: 0 0 0 3px #164e3f1c;
+}
+.input[aria-invalid="true"] {
+  border-color: var(--color-destructive);
+}
+.input[name="name"] {
+  height: 52px;
+  font-size: 18px;
+  text-align: center;
+}
+.icon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  color: #557368;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.icon + .input {
+  padding-left: 38px;
+}
+.primary,
+.quick {
+  flex: 1;
+  min-width: 0;
+  font-weight: 850;
+  border-radius: 99px;
+}
+.primary {
+  height: 48px;
+  font-size: 16px;
+}
+.quick {
+  height: 44px;
+  margin-block: -8px;
+  color: var(--color-secondary);
+}
+@media (max-height: 700px) {
+  .guide,
+  .step {
+    gap: 9px;
+  }
+  .step > img {
+    height: clamp(44px, 50dvh - 256px, 94px);
+  }
+  .quick {
+    margin-block: -4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step {
+    animation: reveal 170ms ease-out;
+  }
+  .guide button:active {
+    transform: scale(0.97);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}

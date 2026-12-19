@@ -1,5 +1,5 @@
 import { expect, type Locator, test } from "@playwright/test";
-import { addGiftButton } from "./gift-actions";
+import { addGiftButton, nextStep, previousStep } from "./gift-actions";
 
 const shop = "https://tienda.example";
 const photo = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600">
@@ -56,6 +56,7 @@ test("pega un enlace en la portada, revisa los datos y recupera la foto para Can
   await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue(
     "Patines <Rojos>"
   );
+  await dialog.getByRole("button", { name: "Revisar enlace" }).click();
   await expect(dialog.getByLabel("Tienda")).toHaveValue("Tienda de invierno");
   await expect(dialog.getByRole("status")).toContainText("Preparando la foto");
   const save = dialog.getByRole("button", { name: "Guardar regalo" });
@@ -64,8 +65,10 @@ test("pega un enlace en la portada, revisa los datos y recupera la foto para Can
   await expect(
     dialog.getByRole("img", { name: "Foto del regalo" })
   ).toBeVisible();
+  await previousStep(page);
+  await previousStep(page);
   await dialog.getByLabel("Nombre del regalo").fill("Patines rojos");
-  await save.click();
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
   await expect(dialog).toBeHidden();
 
   await page.unrouteAll();
@@ -107,6 +110,7 @@ test("sube, reemplaza desde el portapapeles y quita una foto guardada", async ({
   const dialog = page.getByRole("dialog");
   const name = dialog.getByLabel("Nombre del regalo");
   await name.fill("Cuaderno");
+  await nextStep(page);
   await dialog.getByLabel("Subir foto").setInputFiles({
     buffer: Buffer.from(photo),
     mimeType: "image/svg+xml",
@@ -114,7 +118,7 @@ test("sube, reemplaza desde el portapapeles y quita una foto guardada", async ({
   });
   const preview = dialog.getByRole("img", { name: "Foto del regalo" });
   await expect(preview).toBeVisible();
-  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
 
@@ -147,6 +151,7 @@ test("sube, reemplaza desde el portapapeles y quita una foto guardada", async ({
   await expect(savedPhoto).toHaveAttribute("src", replacement ?? "");
 
   await page.getByRole("button", { name: "Editar Cuaderno" }).click();
+  await nextStep(page);
   await dialog.getByRole("button", { name: "Quitar foto" }).click();
   await dialog.getByRole("button", { name: "Guardar cambios" }).click();
   await expect(dialog).toBeHidden();
@@ -185,10 +190,12 @@ test("permite acortar un nombre importado y completar los datos que faltan", asy
   await expect(name).toHaveAccessibleDescription(
     "Acorta el nombre a 60 caracteres."
   );
-  await expect(dialog.getByLabel("Tienda")).toBeEmpty();
-  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
   await expect(name).toBeFocused();
   await name.fill("Abrigo impermeable");
+  await nextStep(page);
+  await nextStep(page);
+  await expect(dialog.getByLabel("Tienda")).toBeEmpty();
   await dialog.getByLabel("Tienda").fill("Al aire libre");
   await dialog.getByRole("button", { name: "Guardar regalo" }).click();
   await expect(
@@ -210,14 +217,20 @@ test("si CORS bloquea la tienda, conserva el enlace y permite guardar a mano", a
   await addGiftButton(page).click();
   const dialog = page.getByRole("dialog");
   const link = dialog.getByLabel("Enlace de compra");
+  const name = dialog.getByLabel("Nombre del regalo");
+  await name.fill("Libro ilustrado");
+  await nextStep(page);
+  await nextStep(page);
   await pasteLink(link, `${shop}/libro`);
   await expect(dialog.getByRole("status")).toContainText(
     "No pudimos leer esta tienda."
   );
   await expect(link).toHaveValue(`${shop}/libro`);
-  const name = dialog.getByLabel("Nombre del regalo");
-  await expect(name).toBeEmpty();
-  await name.fill("Libro ilustrado");
+  await previousStep(page);
+  await previousStep(page);
+  await expect(name).toHaveValue("Libro ilustrado");
+  await nextStep(page);
+  await nextStep(page);
   await dialog.getByRole("button", { name: "Guardar regalo" }).click();
   await expect(page.getByRole("listitem").getByRole("link")).toHaveAttribute(
     "href",
@@ -255,8 +268,10 @@ test("conserva los datos de la tienda cuando su foto no permite la exportación"
     "Puedes usar una foto local o la ilustración navideña."
   );
   await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue("Mochila");
-  await expect(dialog.getByLabel("Tienda")).toHaveValue("Excursiones");
+  await nextStep(page);
   await expect(dialog.getByLabel("Subir foto")).toBeEnabled();
+  await nextStep(page);
+  await expect(dialog.getByLabel("Tienda")).toHaveValue("Excursiones");
   await dialog.getByRole("button", { name: "Guardar regalo" }).click();
   await expect(
     page.getByRole("listitem").getByRole("img", { name: "Regalo navideño" })
@@ -290,7 +305,7 @@ test("permite guardar los datos disponibles si la foto tarda demasiado", async (
     "No pudimos preparar la foto"
   );
   await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue("Gorro");
-  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await dialog.getByRole("button", { name: "Guardar ahora" }).click();
   await expect(page.getByRole("listitem").getByRole("heading")).toHaveText(
     "Gorro"
   );
@@ -328,14 +343,19 @@ test("ignora lecturas canceladas y conserva las correcciones durante una lectura
   );
   const reading = page.waitForRequest(newLink);
   const link = dialog.getByLabel("Enlace de compra");
+  await dialog.getByRole("button", { name: "Revisar enlace" }).click();
   await pasteLink(link, newLink);
   await canceled;
   await reading;
   const name = dialog.getByLabel("Nombre del regalo");
+  await previousStep(page);
+  await previousStep(page);
   await name.fill("Mi nombre del regalo");
   currentResponse.resolve();
-  await expect(dialog.getByLabel("Tienda")).toHaveValue("Tienda actual");
+  await expect(dialog.getByRole("status")).toContainText("Revisa los datos");
   await expect(name).toHaveValue("Mi nombre del regalo");
+  await dialog.getByRole("button", { name: "Revisar enlace" }).click();
+  await expect(dialog.getByLabel("Tienda")).toHaveValue("Tienda actual");
 
   const readingAgain = page.waitForRequest(oldLink);
   await pasteLink(link, oldLink);
@@ -351,5 +371,8 @@ test("ignora lecturas canceladas y conserva las correcciones durante una lectura
   await page.getByRole("button", { name: "Escribir a mano" }).click();
   await addGiftButton(page).click();
   await expect(name).toBeEmpty();
+  await name.fill("Otro regalo");
+  await nextStep(page);
+  await nextStep(page);
   await expect(link).toBeEmpty();
 });
