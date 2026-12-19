@@ -376,3 +376,33 @@ test("ignora lecturas canceladas y conserva las correcciones durante una lectura
   await nextStep(page);
   await expect(link).toBeEmpty();
 });
+
+test("conserva las sugerencias si no se puede leer el enlace corregido al pegarlo", async ({
+  page,
+}) => {
+  const corrected = `${shop}/reno`;
+  const original = `${corrected}?ref=promo`;
+  await page.route(original, (route) =>
+    route.fulfill({
+      body: '<title>Reno</title><meta property="og:site_name" content="Polo">',
+      contentType: "text/html",
+      headers: cors,
+    })
+  );
+  await page.route(corrected, (route) => route.abort());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
+  await pasteLink(page.getByLabel(entryName), original);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Nombre del regalo")).toHaveValue("Reno");
+  await dialog.getByRole("button", { name: "Revisar enlace" }).click();
+  await pasteLink(dialog.getByLabel("Enlace de compra"), corrected);
+  await expect(dialog.getByRole("status")).toContainText("No pudimos leer");
+  expect(await dialog.getByLabel("Tienda").inputValue()).toBe("Polo");
+  await dialog.getByRole("button", { name: "Guardar regalo" }).click();
+  await expect(page.getByRole("heading", { name: "Reno" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Polo" })).toHaveAttribute(
+    "href",
+    corrected
+  );
+});

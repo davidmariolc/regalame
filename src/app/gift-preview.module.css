@@ -205,6 +205,7 @@
   font-size: calc(2.85cqw * var(--type-scale, 1));
   font-weight: 650;
   line-height: 1.13;
+  white-space: pre-line;
 }
 
 .giftStore {

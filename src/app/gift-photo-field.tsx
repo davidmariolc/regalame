@@ -94,6 +94,11 @@ export function GiftPhotoField({
   photo?: string | null;
 }) {
   const Icon = photo ? Camera : ImagePlus;
+  const input = useRef<HTMLInputElement>(null);
+  const remove = useCallback(() => {
+    input.current?.focus();
+    onRemove();
+  }, [onRemove]);
   return (
     <div className="relative">
       <label className="flex min-h-[78px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-[#a5b7a7] border-[1.5px] border-dashed bg-[#f0f5eb] p-3 text-sm focus-within:outline-2 focus-within:outline-ring focus-within:outline-offset-2 hover:border-ring">
@@ -120,6 +125,7 @@ export function GiftPhotoField({
           aria-label={photo ? "Cambiar foto" : "Subir foto"}
           className="absolute inset-0 size-full cursor-pointer opacity-0 file:cursor-pointer"
           onChange={onUpload}
+          ref={input}
           type="file"
         />
       </label>
@@ -127,7 +133,7 @@ export function GiftPhotoField({
         <Button
           aria-label="Quitar foto"
           className="absolute top-1 right-1 size-11 rounded-full bg-card shadow-sm"
-          onClick={onRemove}
+          onClick={remove}
           type="button"
           variant="ghost"
         >

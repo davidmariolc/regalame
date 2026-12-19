@@ -14,6 +14,37 @@ export interface Gift extends GiftDetails {
   id: string;
 }
 
+export type SaveProblem = "deleted" | "conflict" | "full";
+export type SaveGift = (
+  details: GiftDetails,
+  original?: Gift
+) => Promise<SaveProblem | undefined>;
+
+const giftFields = ["name", "description", "store", "link", "photo"] as const;
+
+function editGift(gifts: Gift[], original: Gift, details: GiftDetails) {
+  const current = gifts.find(({ id }) => id === original.id);
+  if (!current) {
+    return gifts;
+  }
+
+  // Compara el borrador y la versión guardada con la que abrió el formulario.
+  const edited = { ...current };
+  for (const field of giftFields) {
+    if (details[field] === original[field]) {
+      continue;
+    }
+    if (
+      current[field] !== original[field] &&
+      current[field] !== details[field]
+    ) {
+      return gifts;
+    }
+    Object.assign(edited, { [field]: details[field] });
+  }
+  return gifts.map((gift) => (gift === current ? edited : gift));
+}
+
 export interface RemovedGift {
   clearVersion: number;
   gift: Gift;
@@ -31,6 +62,7 @@ interface GiftWrite {
   before: Gift[];
   clearVersion: number;
   gifts: Gift[];
+  owner?: string;
 }
 
 const emptyList: List = { gifts: [], owner: "" };
@@ -76,6 +108,7 @@ function writeGifts(
     const transaction = db.transaction(store, "readwrite");
     const records = transaction.objectStore(store);
     const saved = records.get(giftKey);
+    const owner = records.get(ownerKey);
     const version = records.get(clearVersionKey);
     let result: GiftWrite;
     transaction.onabort = () => reject(transaction.error);
@@ -90,7 +123,12 @@ function writeGifts(
           before
         );
       }
-      result = { before, clearVersion, gifts: update(before, clearVersion) };
+      result = {
+        before,
+        clearVersion,
+        gifts: update(before, clearVersion),
+        owner: owner.result ?? "",
+      };
       records.put(result.gifts, giftKey);
     };
   });
@@ -122,6 +160,8 @@ export function useGiftList() {
   const version = useRef(0);
   const pending = useRef<GiftUpdate[]>([]);
   const writes = useRef(Promise.resolve());
+  const channel = useRef<BroadcastChannel | null>(null);
+  const ownerDraft = useRef<{ value: string } | null>(null);
   useEffect(() => {
     let disposed = false;
     let connection: IDBDatabase | undefined;
@@ -152,6 +192,8 @@ export function useGiftList() {
 
   const saveOwner = useCallback(
     (owner: string) => {
+      const draft = { value: owner };
+      ownerDraft.current = draft;
       setList((current) => current && { ...current, owner });
       if (!database) {
         return;
@@ -159,7 +201,13 @@ export function useGiftList() {
       try {
         const transaction = database.transaction(store, "readwrite");
         transaction.onabort = () => setOwnerFailed(true);
-        transaction.oncomplete = () => setOwnerFailed(false);
+        transaction.oncomplete = () => {
+          if (ownerDraft.current === draft) {
+            ownerDraft.current = null;
+            setOwnerFailed(false);
+            channel.current?.postMessage("owner");
+          }
+        };
         transaction.objectStore(store).put(owner, ownerKey);
         transaction.commit();
       } catch {
@@ -177,6 +225,38 @@ export function useGiftList() {
     );
     return write;
   }, []);
+
+  useEffect(() => {
+    if (!database || typeof BroadcastChannel === "undefined") {
+      return;
+    }
+    const updates = new BroadcastChannel("regalame-list");
+    channel.current = updates;
+    updates.onmessage = () => {
+      enqueue(async () => {
+        const saved = await readList(database);
+        if (channel.current !== updates) {
+          return;
+        }
+        if (version.current !== saved.clearVersion) {
+          pending.current = [];
+          setGiftsFailed(false);
+          version.current = saved.clearVersion;
+        }
+        if (!pending.current.length) {
+          visibleGifts.current = saved.gifts;
+        }
+        setList({
+          gifts: visibleGifts.current,
+          owner: ownerDraft.current?.value ?? saved.owner,
+        });
+      }).catch(() => setGiftsFailed(true));
+    };
+    return () => {
+      updates.close();
+      channel.current = null;
+    };
+  }, [database, enqueue]);
 
   const changeGifts = useCallback(
     (update: GiftUpdate) =>
@@ -206,27 +286,36 @@ export function useGiftList() {
         const { clearVersion, gifts } = result;
         version.current = clearVersion;
         visibleGifts.current = gifts;
-        setList((current) => current && { ...current, gifts });
+        const owner = ownerDraft.current?.value ?? result.owner;
+        setList(
+          (current) => current && { gifts, owner: owner ?? current.owner }
+        );
         return result;
       }),
     [database, enqueue]
   );
 
-  const saveGift = useCallback(
-    async (details: GiftDetails, id?: string) => {
-      if (id) {
-        await changeGifts((gifts) =>
-          gifts.map((gift) => (gift.id === id ? { ...gift, ...details } : gift))
+  const saveGift = useCallback<SaveGift>(
+    async (details, original) => {
+      if (original) {
+        const { before, gifts } = await changeGifts((current) =>
+          editGift(current, original, details)
         );
+        if (gifts === before) {
+          return before.some(({ id }) => id === original.id)
+            ? "conflict"
+            : "deleted";
+        }
         return;
       }
       const added = {
         ...details,
         id: crypto.getRandomValues(new Uint32Array(4)).join("-"),
       };
-      await changeGifts((gifts) =>
-        gifts.length < giftLimit ? [...gifts, added] : gifts
+      const { before, gifts } = await changeGifts((current) =>
+        current.length < giftLimit ? [...current, added] : current
       );
+      return before === gifts ? "full" : undefined;
     },
     [changeGifts]
   );
@@ -311,7 +400,9 @@ export function useGiftList() {
         visibleGifts.current = [];
         setGiftsFailed(false);
         setOwnerFailed(false);
+        ownerDraft.current = null;
         setList(emptyList);
+        channel.current?.postMessage("clear");
       }),
     [database, enqueue]
   );
