@@ -13,8 +13,7 @@ import Image from "next/image";
 import { type MouseEvent, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import styles from "./gift-card.module.css";
-import { GiftForm } from "./gift-form";
-import type { Gift, GiftDetails } from "./use-gift-list";
+import type { Gift } from "./use-gift-list";
 import { useReducedMotion } from "./use-reduced-motion";
 
 export function removeGiftButtonId(giftId: string) {
@@ -57,7 +56,7 @@ export function GiftCard({
   onToggle,
   onMove,
   onRemove,
-  onSave,
+  onEdit,
 }: {
   expanded: boolean;
   gift: Gift;
@@ -70,9 +69,13 @@ export function GiftCard({
     button: HTMLButtonElement
   ) => Promise<void>;
   onRemove: (gift: Gift, button: HTMLButtonElement) => Promise<void>;
-  onSave: (details: GiftDetails, id?: string) => Promise<void>;
+  onEdit: (gift: Gift, button: HTMLButtonElement) => void;
 }) {
   const reduceMotion = useReducedMotion();
+  const edit = useCallback(
+    (event: MouseEvent<HTMLButtonElement>) => onEdit(gift, event.currentTarget),
+    [gift, onEdit]
+  );
   const move = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       const button = event.currentTarget;
@@ -109,18 +112,18 @@ export function GiftCard({
           </div>
           <GiftDetailsView gift={gift} />
           <div className="flex flex-col">
-            <GiftForm gift={gift} onSave={onSave}>
-              <Button
-                aria-label={`Editar ${gift.name}`}
-                className="size-11 rounded-full bg-muted motion-safe:active:scale-95"
-                size="icon"
-                title={`Editar ${gift.name}`}
-                type="button"
-                variant="ghost"
-              >
-                <Pencil aria-hidden="true" className="size-[17px]" />
-              </Button>
-            </GiftForm>
+            <Button
+              aria-haspopup="dialog"
+              aria-label={`Editar ${gift.name}`}
+              className="size-11 rounded-full bg-muted motion-safe:active:scale-95"
+              onClick={edit}
+              size="icon"
+              title={`Editar ${gift.name}`}
+              type="button"
+              variant="ghost"
+            >
+              <Pencil aria-hidden="true" className="size-[17px]" />
+            </Button>
             <Button
               aria-expanded={expanded}
               aria-label={`Más opciones de ${gift.name}`}

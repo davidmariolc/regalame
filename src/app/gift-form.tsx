@@ -7,6 +7,7 @@ import {
   type ClipboardEvent,
   type ComponentProps,
   type ReactNode,
+  type RefObject,
   type SubmitEvent,
   useCallback,
   useId,
@@ -27,7 +28,7 @@ import { isPurchaseLink, purchaseLinkError } from "./gift-import";
 import { GiftLinkEntry } from "./gift-link-entry";
 import { GiftPhotoField, useGiftPhoto } from "./gift-photo-field";
 import { useGiftImport } from "./use-gift-import";
-import type { Gift, GiftDetails } from "./use-gift-list";
+import type { Gift, GiftDetails, SaveGift, SaveProblem } from "./use-gift-list";
 
 const steps = [
   { art: "bosque", field: "name", title: "¿Qué te haría ilusión?" },
@@ -101,21 +102,37 @@ function StepHeading({
   );
 }
 
+const saveMessages = {
+  conflict:
+    "Otra pestaña cambió el mismo dato. Puedes guardar tu versión como un regalo nuevo sin reemplazar la otra.",
+  deleted:
+    "Este regalo se eliminó en otra pestaña. Puedes guardarlo como nuevo.",
+  full: "No se guardó el regalo. La lista llegó a 30 regalos. Libera un lugar en otra pestaña y vuelve a intentarlo.",
+};
+
 function GuideActions({
+  problem,
   canSave,
   editing,
   last,
   saving,
 }: {
+  problem?: SaveProblem;
   canSave: boolean;
   editing: boolean;
   last: boolean;
   saving: boolean;
 }) {
   const saveLabel = last ? "Guardar regalo" : "Guardar ahora";
-  const label = editing ? "Guardar cambios" : saveLabel;
+  const editLabel = problem ? "Guardar como nuevo" : "Guardar cambios";
+  const label = editing ? editLabel : saveLabel;
   return (
     <>
+      {!!problem && (
+        <p className="text-destructive text-sm" role="alert">
+          {saveMessages[problem]}
+        </p>
+      )}
       {!last && (
         <Button
           className={styles.primary}
@@ -171,11 +188,13 @@ function validateGift(visibleName: string, visibleStore: string, link: string) {
 }
 
 function GiftFields({
+  problem,
   gift,
   initialLink,
   onSave,
   saving,
 }: {
+  problem?: SaveProblem;
   gift?: Gift;
   initialLink: string;
   onSave: (details: GiftDetails) => Promise<void>;
@@ -414,6 +433,7 @@ function GiftFields({
         canSave={canSave}
         editing={!!gift}
         last={last}
+        problem={problem}
         saving={saving}
       />
     </form>
@@ -421,6 +441,8 @@ function GiftFields({
 }
 
 export function GiftForm({
+  editButton,
+  onEndEdit,
   children,
   gift,
   linkEntryDisabled,
@@ -429,45 +451,66 @@ export function GiftForm({
   children: ReactNode;
   gift?: Gift;
   linkEntryDisabled?: boolean;
-  onSave: (details: GiftDetails, id?: string) => Promise<void>;
+  onSave: SaveGift;
+  editButton: RefObject<HTMLButtonElement | null>;
+  onEndEdit: () => void;
 }) {
   const [saving, setSaving] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<SaveProblem | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const open = creating || !!gift;
   const [initialLink, setInitialLink] = useState("");
   const entry = useRef<HTMLInputElement>(null);
   const openFromLink = useCallback((link: string) => {
     setInitialLink(link);
-    setOpen(true);
+    setCreating(true);
   }, []);
+
+  const changeOpen = useCallback(
+    (next: boolean) => {
+      setProblem(undefined);
+      if (next) {
+        setInitialLink("");
+      } else if (gift) {
+        onEndEdit();
+      }
+      setCreating(next);
+    },
+    [gift, onEndEdit]
+  );
 
   const save = useCallback(
     async (details: GiftDetails) => {
       setSaving(true);
       try {
-        await onSave(details, gift?.id);
-        setOpen(false);
+        const issue = await onSave(details, problem ? undefined : gift);
+        if (issue) {
+          setProblem(issue);
+        } else {
+          changeOpen(false);
+        }
       } finally {
         setSaving(false);
       }
     },
-    [gift?.id, onSave]
+    [changeOpen, gift, onSave, problem]
   );
-
-  const changeOpen = useCallback((next: boolean) => {
-    if (next) {
-      setInitialLink("");
-    }
-    setOpen(next);
-  }, []);
 
   const restoreEntryFocus = useCallback(
     (event: Event) => {
+      const trigger = editButton.current;
+      editButton.current = null;
+      if (trigger?.isConnected) {
+        event.preventDefault();
+        trigger.focus();
+        return;
+      }
       if (initialLink && entry.current && !entry.current.disabled) {
         event.preventDefault();
         entry.current.focus();
       }
     },
-    [initialLink]
+    [editButton, initialLink]
   );
 
   return (
@@ -493,8 +536,9 @@ export function GiftForm({
         {!!open && (
           <GiftFields
             gift={gift}
-            initialLink={initialLink}
+            initialLink={gift ? "" : initialLink}
             onSave={save}
+            problem={problem}
             saving={saving}
           />
         )}

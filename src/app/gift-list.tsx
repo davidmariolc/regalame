@@ -42,6 +42,13 @@ export function GiftList() {
     saveGift,
     saveOwner,
   } = useGiftList();
+  const [editing, setEditing] = useState<Gift>();
+  const editButton = useRef<HTMLButtonElement | null>(null);
+  const edit = useCallback((gift: Gift, button: HTMLButtonElement) => {
+    editButton.current = button;
+    setEditing(gift);
+  }, []);
+  const endEdit = useCallback(() => setEditing(undefined), []);
   const [announcement, setAnnouncement] = useState("");
   const [focus, setFocus] = useState<
     { from: HTMLButtonElement; id: string } | undefined
@@ -181,7 +188,10 @@ export function GiftList() {
           <p>Esta Navidad me encantaría recibir…</p>
           <div className={styles.actions}>
             <GiftForm
+              editButton={editButton}
+              gift={editing}
               linkEntryDisabled={enteringLink ? loading || full : undefined}
+              onEndEdit={endEdit}
               onSave={saveGift}
             >
               <Button
@@ -261,9 +271,9 @@ export function GiftList() {
               gift={gift}
               key={gift.id}
               last={index === gifts.length - 1}
+              onEdit={edit}
               onMove={move}
               onRemove={remove}
-              onSave={saveGift}
               onToggle={toggleOptions}
               position={index + 1}
             />
