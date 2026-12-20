@@ -85,7 +85,11 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
   );
 });
 
-async function expectReadablePage(paper: Locator, names: string[]) {
+async function expectReadablePage(
+  paper: Locator,
+  names: string[],
+  giftCount: number
+) {
   await expect(paper.getByRole("listitem").getByRole("heading")).toHaveText(
     names
   );
@@ -95,9 +99,23 @@ async function expectReadablePage(paper: Locator, names: string[]) {
   const layout = await paper.getByRole("listitem").evaluateAll((cards) => {
     const rows = new Map<number, number>();
     const clipped: (string | null)[] = [];
+    const photoLayouts: string[] = [];
     for (const card of cards) {
       const bounds = card.getBoundingClientRect();
-      const image = card.querySelector("img")?.getBoundingClientRect();
+      const image = card
+        .querySelector("img")
+        ?.parentElement?.getBoundingClientRect();
+      const title = card.querySelector("h3")?.getBoundingClientRect();
+      if (
+        image &&
+        title &&
+        image.right <= title.left &&
+        image.width > title.width
+      ) {
+        photoLayouts.push("izquierda ampliada");
+      } else if (image && title && image.bottom <= title.top) {
+        photoLayouts.push("arriba");
+      }
       rows.set(bounds.top, (rows.get(bounds.top) ?? 0) + 1);
       for (const text of card.querySelectorAll("h3, p")) {
         const range = document.createRange();
@@ -114,9 +132,13 @@ async function expectReadablePage(paper: Locator, names: string[]) {
         }
       }
     }
-    return { clipped, rows: [...rows.values()] };
+    return { clipped, photoLayouts, rows: [...rows.values()] };
   });
   expect(layout.clipped).toEqual([]);
+  if (giftCount >= 4) {
+    const expected = giftCount > 4 ? "izquierda ampliada" : "arriba";
+    expect(layout.photoLayouts).toEqual(names.map(() => expected));
+  }
   const expectedRows = [[], [1], [2], [2, 1], [2, 2], [2, 2, 1], [2, 2, 2]];
   expect(layout.rows).toEqual(expectedRows[names.length]);
 }
@@ -178,16 +200,16 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
       .click();
     await expect(form).toBeHidden();
 
-    if (![1, 2, 5, 6, 7, 30].includes(number)) {
+    if (![1, 2, 4, 5, 6, 7, 8, 30].includes(number)) {
       continue;
     }
     await open.click();
-    await expectReadablePage(paper, names.slice(0, 6));
+    await expectReadablePage(paper, names.slice(0, 6), number);
     await expect(paper.getByText("Con cariño,", { exact: false })).toHaveCount(
       0
     );
     if (number > 6) {
-      const total = number === 7 ? 2 : 5;
+      const total = Math.ceil(number / 6);
       await expect(pageNumber).toHaveText(`Página 1 de ${total}`);
       await expect(previous).toBeDisabled();
       for (let index = 1; index < total; index += 1) {
@@ -199,7 +221,8 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
         ).toBeVisible();
         await expectReadablePage(
           paper,
-          names.slice(index * 6, (index + 1) * 6)
+          names.slice(index * 6, (index + 1) * 6),
+          number
         );
       }
       await expect(next).toBeDisabled();
@@ -211,7 +234,7 @@ test("pagina de uno a treinta regalos y conserva las fotos y los textos completo
         await previous.click();
         await preview.getByRole("button", { name: "Reducir vista" }).click();
         await expect(pageNumber).toHaveText("Página 1 de 2");
-        await expectReadablePage(paper, names.slice(0, 6));
+        await expectReadablePage(paper, names.slice(0, 6), number);
       }
     }
 

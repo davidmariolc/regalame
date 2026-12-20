@@ -253,10 +253,12 @@ function GiftFields({
       if (isPurchaseLink(pasted)) {
         event.preventDefault();
         setLink(pasted);
-        startImport(pasted);
+        if (initialLink) {
+          startImport(pasted);
+        }
       }
     },
-    [startImport]
+    [initialLink, startImport]
   );
 
   const changeName = useCallback((event: ChangeEvent<HTMLInputElement>) => {

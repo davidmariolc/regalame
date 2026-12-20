@@ -32,6 +32,10 @@ Antes de la primera prueba, instala Chromium con `npx playwright install chromiu
 
 ### Importar regalos de tiendas con CORS restringido
 
+La opción «Pegar un enlace» de la portada inicia la importación al pegar o enviar una dirección válida. Si se pega otra dirección válida durante esa misma importación, se consultan los datos del nuevo enlace.
+
+Al anotar un regalo a mano o editar uno guardado, «Enlace de compra» es opcional. Escribir o pegar una dirección conserva los demás datos y no genera consultas. Al guardar, el navegador comprueba que la dirección tenga un formato válido y empiece por `http://` o `https://`.
+
 Regálame puede consultar los metadatos de Falabella Perú, Oechsle, H&M Perú y Ripley Perú a través de un servicio de Node.js. Para probarlo localmente, ejecuta estos comandos en terminales distintas.
 
 ```sh
