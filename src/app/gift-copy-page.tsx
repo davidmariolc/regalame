@@ -210,6 +210,7 @@ export function GiftCopyPage({
         </header>
         <ol
           className={styles.gifts}
+          data-horizontal={total > 1 || gifts.length > 4}
           data-sparse={gifts.length <= 2}
           // Safari removes list semantics when list-style is none.
           // biome-ignore lint/a11y/noRedundantRoles: Se conserva la semántica de lista en Safari.

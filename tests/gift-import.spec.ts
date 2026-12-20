@@ -203,6 +203,70 @@ test("permite acortar un nombre importado y completar los datos que faltan", asy
   ).toBeVisible();
 });
 
+test("el registro manual y la edición guardan enlaces sin consultar servicios", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const requests: string[] = [];
+  await page.route("**/*", (route) => {
+    const request = route.request();
+    if (["fetch", "xhr"].includes(request.resourceType())) {
+      requests.push(request.url());
+      return route.abort();
+    }
+    return route.continue();
+  });
+
+  const dialog = page.getByRole("dialog");
+  const link = dialog.getByLabel("Enlace de compra");
+  const save = dialog.getByRole("button", { name: "Guardar regalo" });
+  const status = dialog.getByRole("status", { includeHidden: true });
+  const original = "https://www.oechsle.pe/libro/p";
+  await addGiftButton(page).click();
+  await dialog.getByLabel("Nombre del regalo").fill("Libro");
+  await nextStep(page);
+  await dialog.getByLabel("Descripción").fill("Tapa dura");
+  await dialog
+    .getByLabel("Subir foto")
+    .setInputFiles("public/plantillas/bosque.webp");
+  await expect(dialog.getByLabel("Cambiar foto")).toBeVisible();
+  await nextStep(page);
+  await dialog.getByLabel("Tienda").fill("Librería");
+  await pasteLink(link, original);
+  await expect(link).toHaveValue(original);
+  await expect(status).toBeEmpty();
+  await save.click();
+  const book = page.getByRole("listitem").filter({ hasText: "Libro" });
+  await expect(book.getByRole("link")).toHaveAttribute("href", original);
+  const image = book.getByRole("img", { name: "Foto del regalo" });
+  const savedPhoto = await image.getAttribute("src");
+
+  await addGiftButton(page).click();
+  await dialog.getByLabel("Nombre del regalo").fill("Reloj");
+  await nextStep(page);
+  await nextStep(page);
+  await pasteLink(link, `${shop}/reloj`);
+  await expect(status).toBeEmpty();
+  await save.click();
+  await expect(
+    page.getByRole("listitem").last().getByRole("link")
+  ).toHaveAttribute("href", `${shop}/reloj`);
+
+  await page.getByRole("button", { name: "Editar Libro" }).click();
+  await nextStep(page);
+  await nextStep(page);
+  await pasteLink(link, `${shop}/libro`);
+  await expect(status).toBeEmpty();
+  await dialog.getByRole("button", { name: "Guardar cambios" }).click();
+  await expect(book.getByRole("link", { name: "Librería" })).toHaveAttribute(
+    "href",
+    `${shop}/libro`
+  );
+  await expect(book.getByText("Tapa dura")).toBeVisible();
+  await expect(image).toHaveAttribute("src", savedPhoto ?? "");
+  expect(requests).toEqual([]);
+});
+
 test("si CORS bloquea la tienda, conserva el enlace y permite guardar a mano", async ({
   page,
 }) => {
@@ -214,17 +278,17 @@ test("si CORS bloquea la tienda, conserva el enlace y permite guardar a mano", a
     })
   );
   await page.goto("/");
-  await addGiftButton(page).click();
+  await page.getByRole("button", { name: "Pegar un enlace" }).click();
+  await pasteLink(page.getByLabel(entryName), `${shop}/libro`);
   const dialog = page.getByRole("dialog");
   const link = dialog.getByLabel("Enlace de compra");
   const name = dialog.getByLabel("Nombre del regalo");
-  await name.fill("Libro ilustrado");
-  await nextStep(page);
-  await nextStep(page);
-  await pasteLink(link, `${shop}/libro`);
   await expect(dialog.getByRole("status")).toContainText(
     "No pudimos leer esta tienda."
   );
+  await name.fill("Libro ilustrado");
+  await nextStep(page);
+  await nextStep(page);
   await expect(link).toHaveValue(`${shop}/libro`);
   await previousStep(page);
   await previousStep(page);
