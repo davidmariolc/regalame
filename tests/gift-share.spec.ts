@@ -5,12 +5,13 @@ import { addGiftButton, nextStep } from "./gift-actions";
 
 declare global {
   interface Window {
+    copiedMessages: string[];
     delayNextEncode: boolean;
     delayNextWrite: boolean;
     releaseEncode?: () => void;
     releaseWrite?: () => void;
     sharedCopies: { activated: boolean; data: ShareData }[];
-    shareMode: "supported" | "cancel" | "failed" | "single-file";
+    shareMode: "supported" | "cancel" | "failed" | "single-file" | "files-only";
   }
 }
 
@@ -39,11 +40,26 @@ async function openPreview(page: Page) {
 async function installShareMock(page: Page) {
   await page.addInitScript(() => {
     window.sharedCopies = [];
+    window.copiedMessages = [];
     window.shareMode = "supported";
     Object.defineProperties(navigator, {
       canShare: {
-        value: ({ files }: ShareData) =>
-          window.shareMode !== "single-file" || files?.length === 1,
+        value: ({ files, text }: ShareData) => {
+          if (window.shareMode === "files-only") {
+            return !text;
+          }
+          return (
+            window.shareMode !== "single-file" || !files || files.length === 1
+          );
+        },
+      },
+      clipboard: {
+        value: {
+          writeText: (text: string) => {
+            window.copiedMessages.push(text);
+            return Promise.resolve();
+          },
+        },
       },
       share: {
         value: (data: ShareData) => {
@@ -112,17 +128,12 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
   await page.goto("/");
   await page.getByLabel("Tu nombre").fill("María");
   await addGift(page, "Patines", "https://tienda.example/patines");
-  for (const name of [
-    "Abrigo",
-    "Bufanda",
-    "Gorro",
-    "Guantes",
-    "Botas",
-    "Libro",
-  ]) {
+  for (const name of ["Abrigo", "Bufanda", "Gorro", "Guantes"]) {
     // biome-ignore lint/performance/noAwaitInLoops: Cada regalo se guarda antes de abrir el siguiente formulario.
     await addGift(page, name);
   }
+  await addGift(page, "Botas", "https://tienda.example/botas");
+  await addGift(page, "Libro", "https://tienda.example/libro");
 
   await page.evaluate(() => {
     window.delayNextWrite = true;
@@ -140,7 +151,8 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
   const share = delivery.getByRole("button", { name: "Compartir Mi lista" });
   await preview.getByRole("button", { name: "Nochebuena" }).press("Enter");
   await expect(share).toBeEnabled();
-  await expect(delivery.getByRole("button")).toHaveCount(1);
+  const links = delivery.getByRole("button", { name: "Compartir enlaces" });
+  await expect(links).toBeVisible();
 
   await page.evaluate(() => {
     window.delayNextEncode = true;
@@ -166,7 +178,6 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
     Promise.all(
       window.sharedCopies.map(async ({ activated, data }) => ({
         activated,
-        fields: Object.keys(data),
         files: await Promise.all(
           (data.files ?? []).map(async (file) => {
             const header = new DataView(await file.slice(16, 24).arrayBuffer());
@@ -177,18 +188,25 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
             };
           })
         ),
+        text: data.text,
       }))
     )
   );
+  const message = [
+    "🎁 Mi lista de regalos",
+    "Patines\nhttps://tienda.example/patines",
+    "Libro\nhttps://tienda.example/libro",
+    "Botas\nhttps://tienda.example/botas",
+  ].join("\n\n");
   expect(shared).toEqual([
     {
       activated: true,
-      fields: ["files"],
       files: pngNames.map((name) => ({
         dimensions: [1080, 1350],
         name,
         type: "image/png",
       })),
+      text: message,
     },
   ]);
 
@@ -205,8 +223,13 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
   await share.press("Enter");
   const download = delivery.getByRole("button", { name: "Descargar mi lista" });
   await expect(download).toBeFocused();
-  await expect(delivery.getByRole("button")).toHaveCount(1);
+  await expect(links).toBeVisible();
   expect(await page.evaluate(() => window.sharedCopies.length)).toBe(2);
+  await links.press("Enter");
+  expect(await page.evaluate(() => window.sharedCopies.at(-1))).toEqual({
+    activated: true,
+    data: { text: message },
+  });
 
   const [zip] = await Promise.all([
     page.waitForEvent("download"),
@@ -230,12 +253,18 @@ test("ofrece descargar desde el mismo botón cuando falla el menú de compartir"
   await page.goto("/");
   await addGift(page, "Bufanda");
   const preview = await openPreview(page);
+  await expect(
+    preview.getByRole("button", { name: "Compartir enlaces" })
+  ).toHaveCount(0);
   const share = preview.getByRole("button", { name: "Compartir Mi lista" });
   await expect(share).toBeEnabled();
   await page.evaluate(() => {
     window.shareMode = "failed";
   });
   await share.click();
+  expect(
+    await page.evaluate(() => Object.keys(window.sharedCopies[0].data))
+  ).toEqual(["files"]);
   const download = preview.getByRole("button", { name: "Descargar mi lista" });
   await expect(preview.getByRole("status")).toContainText(
     "No se pudo compartir la copia"
@@ -245,4 +274,76 @@ test("ofrece descargar desde el mismo botón cuando falla el menú de compartir"
     download.click(),
   ]);
   expect(png.suggestedFilename()).toBe("regalitos-pagina-01.png");
+});
+
+const bookMessage =
+  "🎁 Mi lista de regalos\n\nLibro\nhttps://tienda.example/libro";
+
+test("conserva el envío de imágenes y copia el mensaje cuando no se admite texto", async ({
+  page,
+}) => {
+  await installShareMock(page);
+  await page.goto("/");
+  await page.evaluate(() => {
+    window.shareMode = "files-only";
+  });
+  await addGift(page, "Libro", "https://tienda.example/libro");
+  const preview = await openPreview(page);
+  const share = preview.getByRole("button", { name: "Compartir Mi lista" });
+  await expect(share).toBeEnabled();
+  await share.click();
+  expect(
+    await page.evaluate(() => Object.keys(window.sharedCopies[0].data))
+  ).toEqual(["files"]);
+  await preview.getByRole("button", { name: "Compartir enlaces" }).click();
+  await expect(preview.getByText("Enlaces copiados.")).toBeVisible();
+  expect(await page.evaluate(() => window.copiedMessages)).toEqual([
+    bookMessage,
+  ]);
+});
+
+test("cancelar el envío de enlaces respeta el portapapeles y permite reintentar", async ({
+  page,
+}) => {
+  await installShareMock(page);
+  await page.goto("/");
+  await addGift(page, "Libro", "https://tienda.example/libro");
+  const preview = await openPreview(page);
+  const links = preview.getByRole("button", { name: "Compartir enlaces" });
+  await page.evaluate(() => {
+    window.shareMode = "cancel";
+  });
+  await links.press("Enter");
+  await expect(links).toBeEnabled();
+  await expect(links).toBeFocused();
+  expect(await page.evaluate(() => window.copiedMessages)).toEqual([]);
+  await page.evaluate(() => {
+    window.shareMode = "failed";
+  });
+  await links.press("Enter");
+  await expect(preview.getByText("Enlaces copiados.")).toBeVisible();
+  expect(await page.evaluate(() => window.copiedMessages)).toEqual([
+    bookMessage,
+  ]);
+});
+
+test("permite copiar a mano si no hay menú ni acceso al portapapeles", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperties(navigator, {
+      clipboard: { value: undefined },
+      share: { value: undefined },
+    });
+  });
+  await page.goto("/");
+  await addGift(page, "Libro", "https://tienda.example/libro");
+  const preview = await openPreview(page);
+  await preview.getByRole("button", { name: "Compartir enlaces" }).click();
+  await expect(preview.getByLabel("Mensaje con enlaces de compra")).toHaveValue(
+    bookMessage
+  );
+  await expect(
+    preview.getByRole("button", { name: "Descargar mi lista" })
+  ).toBeVisible();
 });

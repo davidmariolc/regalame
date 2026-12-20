@@ -11,11 +11,13 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { generateGiftCopy } from "./gift-copy";
 import { GiftCopyPage, paginateGifts, type Template } from "./gift-copy-page";
+import { GiftLinksButton, giftLinksMessage } from "./gift-links-button";
 import styles from "./gift-preview.module.css";
 import type { Gift } from "./use-gift-list";
 
 interface CopyPreparation {
   attempt: number;
+  message: string;
   owner: string;
   pages: Gift[][];
   template: Template;
@@ -34,11 +36,16 @@ type CopyState = { preparation: CopyPreparation } & (
     }
 );
 
-function canShareFiles(files: File[]) {
-  return (
-    typeof navigator.share === "function" &&
-    navigator.canShare?.({ files }) === true
-  );
+function getShareData(files: File[], text: string) {
+  if (typeof navigator.share !== "function") {
+    return;
+  }
+  if (text && navigator.canShare?.({ files, text })) {
+    return { files, text };
+  }
+  if (navigator.canShare?.({ files })) {
+    return { files };
+  }
 }
 
 const confettiColors = ["#bd302b", "#164e3f", "#efb53b", "#649eca"];
@@ -65,7 +72,13 @@ export function GiftCopyControls({
   const [state, setState] = useState<CopyState | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const preparation = useMemo(
-    () => ({ attempt, owner, pages: paginateGifts(gifts), template }),
+    () => ({
+      attempt,
+      message: giftLinksMessage(gifts),
+      owner,
+      pages: paginateGifts(gifts),
+      template,
+    }),
     [attempt, gifts, owner, template]
   );
   const copy = state?.preparation === preparation ? state : null;
@@ -98,7 +111,7 @@ export function GiftCopyControls({
         const images = files.map(
           ({ blob, name }) => new File([blob], name, { type: blob.type })
         );
-        const shareSupported = canShareFiles(images);
+        const shareSupported = getShareData(images, preparation.message);
         downloadUrl = URL.createObjectURL(download.blob);
         setState({
           delivery: shareSupported ? "share" : "unavailable",
@@ -138,7 +151,8 @@ export function GiftCopyControls({
       link.click();
       return;
     }
-    if (!canShareFiles(copy.files)) {
+    const data = getShareData(copy.files, preparation.message);
+    if (!data) {
       setState({ ...copy, delivery: "unavailable" });
       return;
     }
@@ -147,7 +161,7 @@ export function GiftCopyControls({
     let result: Delivery = "shared";
     try {
       // The PNGs are ready so this click can open the native share menu.
-      await navigator.share({ files: copy.files });
+      await navigator.share(data);
     } catch (error) {
       result =
         error instanceof DOMException && error.name === "AbortError"
@@ -204,6 +218,12 @@ export function GiftCopyControls({
         >
           No se pudo preparar la copia. Vuelve a pulsar «Compartir Mi lista».
         </p>
+      )}
+      {!!preparation.message && (
+        <GiftLinksButton
+          key={preparation.message}
+          message={preparation.message}
+        />
       )}
       {delivery === "shared" && (
         <div aria-hidden="true" className={styles.confetti}>
