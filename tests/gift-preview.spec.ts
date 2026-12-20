@@ -28,7 +28,7 @@ test("permite previsualizar una lista firmada y cambiar de plantilla sin modific
     preview.getByRole("heading", { name: "Mi lista de regalos navideños" })
   ).toBeVisible();
   await expect(preview.getByText("Con cariño, Luz")).toBeVisible();
-  await expect(preview.getByText("Regálame", { exact: true })).toBeVisible();
+  await expect(preview.getByText("Regalitos", { exact: true })).toBeVisible();
   await expect(preview.getByRole("img", { name: "Papá Noel" })).toBeVisible();
   const gift = preview.getByRole("listitem");
   const getSize = (element: HTMLElement) => [

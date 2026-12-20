@@ -5,8 +5,8 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   description: "Esta Navidad, que adivinen menos y acierten más.",
-  icons: { icon: "/regalame.svg" },
-  title: "Regálame | Mi lista de regalos navideños",
+  icons: { icon: "/regalitos.svg" },
+  title: "Regalitos | Mi lista de regalos navideños",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

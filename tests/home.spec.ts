@@ -18,7 +18,20 @@ test("la portada en español carga con estilos desde la exportación estática",
   });
 
   await page.goto("/");
-  await expect(page).toHaveTitle("Regálame | Mi lista de regalos navideños");
+  await expect(page).toHaveTitle("Regalitos | Mi lista de regalos navideños");
+  await expect(page.getByRole("banner")).toContainText("Regalitos");
+  const footer = page.getByRole("contentinfo");
+  await expect(footer).toHaveText("Made with ♥️ by davidmariolc");
+  const profile = footer.getByRole("link", { name: "davidmariolc" });
+  await expect(profile).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/in/davidmariolc/"
+  );
+  await expect(profile).toHaveAttribute("target", "_blank");
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute(
+    "href",
+    "/regalitos.svg"
+  );
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Querido Papá Noel,"

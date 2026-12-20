@@ -13,10 +13,10 @@ export default function Home() {
             alt=""
             className="size-[1.36em]"
             height={44}
-            src="/regalame.svg"
+            src="/regalitos.svg"
             width={44}
           />
-          Regálame
+          Regalitos
         </div>
         <div className="flex items-center">
           <MusicButton />
@@ -24,6 +24,21 @@ export default function Home() {
         </div>
       </header>
       <GiftList />
+      <footer
+        className="pb-6 text-center font-semibold text-muted-foreground text-sm"
+        lang="en"
+      >
+        Made with ♥️ by{" "}
+        <a
+          className="rounded-sm font-extrabold text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+          href="https://www.linkedin.com/in/davidmariolc/"
+          rel="noopener noreferrer"
+          target="_blank"
+          title="LinkedIn (opens in a new tab)"
+        >
+          davidmariolc
+        </a>
+      </footer>
     </div>
   );
 }

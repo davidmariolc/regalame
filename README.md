@@ -1,6 +1,8 @@
-# Regálame
+# Regalitos
 
-Regálame es una aplicación en español para preparar una lista de regalos navideños. Puedes agregar y editar hasta 30 regalos desde la portada sin crear una cuenta. La lista se guarda automáticamente en IndexedDB en el mismo navegador y dispositivo. Borrar los datos del sitio puede eliminarla.
+[Abrir Regalitos](https://regalitos.davidmariolc.dev/)
+
+Regalitos es una aplicación en español para preparar una lista de regalos navideños. Puedes agregar y editar hasta 30 regalos desde la portada sin crear una cuenta. La lista se guarda automáticamente en IndexedDB en el mismo navegador y dispositivo. Borrar los datos del sitio puede eliminarla.
 
 ## Desarrollo
 
@@ -36,7 +38,7 @@ La opción «Pegar un enlace» de la portada inicia la importación al pegar o e
 
 Al anotar un regalo a mano o editar uno guardado, «Enlace de compra» es opcional. Escribir o pegar una dirección conserva los demás datos y no genera consultas. Al guardar, el navegador comprueba que la dirección tenga un formato válido y empiece por `http://` o `https://`.
 
-Regálame puede consultar los metadatos de Falabella Perú, Oechsle, H&M Perú y Ripley Perú a través de un servicio de Node.js. Para probarlo localmente, ejecuta estos comandos en terminales distintas.
+Regalitos puede consultar los metadatos de Falabella Perú, Oechsle, H&M Perú y Ripley Perú a través de un servicio de Node.js. Para probarlo localmente, ejecuta estos comandos en terminales distintas.
 
 ```sh
 REGALAME_ORIGIN=http://127.0.0.1:3000 npm run gift-metadata
@@ -55,17 +57,17 @@ Ejecuta `npm run build` y publica todo el contenido de `out/` en la raíz del do
 
 En **Settings → Pages** del repositorio, selecciona **GitHub Actions** como origen de publicación. Configura el dominio definitivo y sus registros DNS. Cuando GitHub emita el certificado, activa **Enforce HTTPS**. La lista de cada persona se guarda en el navegador y queda asociada a ese dominio. [Configurar un dominio personalizado en GitHub Pages](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
 
-El flujo **Publicar Regálame** se ejecuta con cada push a `main`. Instala con `npm ci`, comprueba lint, formato y tipos, y ejecuta `npm test`, que compila y prueba la exportación. Si todo pasa y Pages tiene el dominio con HTTPS activo, publica el mismo `out/` que se probó. Para iniciar el primer despliegue después de configurar el dominio, también puedes ejecutar el flujo manualmente desde **Actions** sobre `main`.
+El flujo **Publicar Regalitos** se ejecuta con cada push a `main`. Instala con `npm ci`, comprueba lint, formato y tipos, y ejecuta `npm test`, que compila y prueba la exportación. Si todo pasa y Pages tiene el dominio con HTTPS activo, publica el mismo `out/` que se probó. Para iniciar el primer despliegue después de configurar el dominio, también puedes ejecutar el flujo manualmente desde **Actions** sobre `main`.
 
 La ejecución exitosa en **Actions** muestra el commit y la URL que se publicaron. Para volver a una versión anterior, abre su ejecución exitosa y elige **Re-run all jobs**. GitHub vuelve a ejecutar el flujo con el mismo commit durante los primeros 30 días. Si la ejecución es más antigua, revierte en `main` los cambios posteriores a la versión que quieres restaurar para que el flujo la vuelva a publicar. [Volver a ejecutar un flujo de GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
 
-## Verificación de la [issue #2](https://github.com/davidmariolc/regalame/issues/2)
+## Verificación de la [issue #2](https://github.com/davidmariolc/regalitos/issues/2)
 
 El 17 de diciembre de 2026, con Node.js 24.13.0 y npm 11.21.0, pasaron `npm ci`, `npm run lint`, `npm run format:check`, `npm run check`, `npm run typecheck` y `npm run build`. Next.js prerenderizó la ruta `/`.
 
 En Chromium pasaron las dos pruebas de `npm test` a 390 × 844 y 1440 × 900. Desde el servidor de archivos se comprobaron el título, el idioma, el encabezado, el color de fondo y la ausencia de desbordamiento horizontal. La ayuda se abrió y se cerró sin errores de hidratación, de consola ni de carga de recursos.
 
-## Verificación de la [issue #8](https://github.com/davidmariolc/regalame/issues/8)
+## Verificación de la [issue #8](https://github.com/davidmariolc/regalitos/issues/8)
 
 El 18 de diciembre de 2026 se probó la exportación estática en estos entornos.
 

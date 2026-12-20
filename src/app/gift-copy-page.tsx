@@ -117,7 +117,7 @@ function PageGift({ capture, gift }: { capture: boolean; gift: Gift }) {
           fill
           loading={capture ? "eager" : undefined}
           onError={capture ? undefined : handlePhotoError}
-          src={photo ?? "/regalame.svg"}
+          src={photo ?? "/regalitos.svg"}
         />
       </div>
       <div className={styles.giftText} ref={textSlot}>
@@ -222,7 +222,7 @@ export function GiftCopyPage({
           ))}
         </ol>
         <footer className={styles.footer}>
-          <span>Regálame</span>
+          <span>Regalitos</span>
           {total > 1 && (
             <span>
               {number} / {total}

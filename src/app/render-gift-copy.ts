@@ -176,7 +176,7 @@ async function decodeImage(image: HTMLImageElement, signal: AbortSignal) {
     if (!image.hasAttribute("data-gift-photo")) {
       throw error;
     }
-    image.src = "/regalame.svg";
+    image.src = "/regalitos.svg";
     image.classList.replace(styles.giftImage, styles.giftIllustration);
     await image.decode();
   }

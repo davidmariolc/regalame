@@ -99,7 +99,7 @@ export async function generateGiftCopy(
         blob,
         label:
           count === 1 ? "Descargar PNG" : `Descargar PNG, página ${number}`,
-        name: `regalame-pagina-${String(number).padStart(2, "0")}.png`,
+        name: `regalitos-pagina-${String(number).padStart(2, "0")}.png`,
         pageNumber: count > 1 ? number : undefined,
       });
     }
@@ -112,7 +112,7 @@ export async function generateGiftCopy(
         {
           blob: pdf.output("blob"),
           label: "Descargar PDF",
-          name: "regalame.pdf",
+          name: "regalitos.pdf",
         },
       ],
     };
@@ -133,7 +133,7 @@ export async function generateGiftCopy(
       archive: {
         blob: new Blob([archive], { type: "application/zip" }),
         label: "Descargar todos los PNG (ZIP)",
-        name: "regalame-paginas.zip",
+        name: "regalitos-paginas.zip",
       },
       files,
     };

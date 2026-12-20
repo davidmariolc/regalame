@@ -3,7 +3,7 @@ import { handleGiftMetadata } from "./gift-metadata.mjs";
 
 const allowedOrigin = process.env.REGALAME_ORIGIN;
 if (!allowedOrigin || new URL(allowedOrigin).origin !== allowedOrigin) {
-  throw new Error("Configura REGALAME_ORIGIN con el origen de Regálame.");
+  throw new Error("Configura REGALAME_ORIGIN con el origen de Regalitos.");
 }
 
 const host = process.env.HOST || "127.0.0.1";

@@ -106,7 +106,7 @@ export function GiftCard({
               alt={gift.photo ? "Foto del regalo" : "Regalo navideño"}
               className={`size-full rounded-xl object-contain ${gift.photo ? "" : "scale-[0.72]"}`}
               height={110}
-              src={gift.photo ?? "/regalame.svg"}
+              src={gift.photo ?? "/regalitos.svg"}
               width={110}
             />
           </div>

@@ -47,7 +47,7 @@ test("descarga una página PNG de 1080 por 1350", async ({ page }) => {
     await download(
       page,
       delivery.getByRole("button", { name: "Descargar mi lista" }),
-      "regalame-pagina-01.png"
+      "regalitos-pagina-01.png"
     )
   );
 });
@@ -83,17 +83,17 @@ test("genera todas las páginas PNG en orden", async ({ page }) => {
     }
     await page.getByRole("button", { name: "Ver mi lista de regalos" }).click();
     if (total === 1) {
-      expectPng(await download(page, downloadList, "regalame-pagina-01.png"));
+      expectPng(await download(page, downloadList, "regalitos-pagina-01.png"));
     } else {
       const archive = await download(
         page,
         downloadList,
-        "regalame-paginas.zip"
+        "regalitos-paginas.zip"
       );
       const images = unzipSync(archive);
       const names = Array.from(
         { length: total },
-        (_, index) => `regalame-pagina-0${index + 1}.png`
+        (_, index) => `regalitos-pagina-0${index + 1}.png`
       );
       expect(Object.keys(images)).toEqual(names);
       for (const png of Object.values(images)) {
@@ -193,7 +193,7 @@ test("conserva las tres plantillas, la foto y la firma al descargar y volver a e
     download(
       page,
       preview.getByRole("button", { name: "Descargar mi lista" }),
-      "regalame-pagina-01.png"
+      "regalitos-pagina-01.png"
     );
   await open.click();
   const originals: Buffer[] = [];

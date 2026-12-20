@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-const pngNames = ["regalame-pagina-01.png", "regalame-pagina-02.png"];
+const pngNames = ["regalitos-pagina-01.png", "regalitos-pagina-02.png"];
 
 async function addGift(page: Page, name: string, link?: string) {
   await addGiftButton(page).click();
@@ -212,7 +212,7 @@ test("comparte las dos imágenes de una lista con una sola pulsación", async ({
     page.waitForEvent("download"),
     download.press("Enter"),
   ]);
-  expect(zip.suggestedFilename()).toBe("regalame-paginas.zip");
+  expect(zip.suggestedFilename()).toBe("regalitos-paginas.zip");
   expect(Object.keys(unzipSync(await readFile(await zip.path())))).toEqual(
     pngNames
   );
@@ -244,5 +244,5 @@ test("ofrece descargar desde el mismo botón cuando falla el menú de compartir"
     page.waitForEvent("download"),
     download.click(),
   ]);
-  expect(png.suggestedFilename()).toBe("regalame-pagina-01.png");
+  expect(png.suggestedFilename()).toBe("regalitos-pagina-01.png");
 });
