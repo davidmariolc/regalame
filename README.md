@@ -21,7 +21,7 @@ Abre una de estas cartas de ejemplo para ver la imagen a tamaño completo.
 1. **Anota lo que te haría ilusión.** Basta con escribir «Una cámara» o «Una tarde de cine juntos». Si ya encontraste el regalo en una tienda, elige **Pegar un enlace**.
 2. **Añade las pistas que importan.** Incluye una foto, una descripción o el nombre de la tienda. Puedes guardar hasta 30 regalos, cambiar el orden y firmar la carta con tu nombre.
 3. **Elige el diseño.** Pulsa **Ver mi lista de regalos** y prueba las tres plantillas. Cada página reúne hasta seis regalos en el orden que elegiste.
-4. **Comparte la carta.** Envía las imágenes desde el menú de tu dispositivo. Si el navegador no permite compartirlas, puedes descargar un PNG o un ZIP con todas las páginas.
+4. **Comparte la carta.** Envía las imágenes desde el menú de tu dispositivo. Si hay enlaces de compra, Regalitos añade un mensaje con los nombres y enlaces de esos regalos en el orden de la lista. Si el navegador no permite compartir las imágenes, puedes descargar un PNG o un ZIP con todas las páginas.
 
 ## Preguntas frecuentes
 
@@ -33,7 +33,7 @@ El enlace de Regalitos abre la lista de cada persona en su propio navegador. Par
 
 Regalitos intenta completar el nombre, la foto y la tienda. Reconoce enlaces de Falabella Perú, Oechsle, H&M Perú y Ripley Perú. Si la tienda impide la consulta, puedes conservar el enlace y completar los datos a mano.
 
-El enlace de compra queda guardado en tu lista. Si quieres que alguien pueda abrirlo, envíaselo por separado junto con la imagen.
+Si tu aplicación de chat omite el mensaje al recibir las imágenes, pulsa **Compartir enlaces** en la vista previa para enviar solo el texto. Si el dispositivo no permite compartir texto, Regalitos copia el mensaje para que lo pegues en el chat. Si tampoco puede acceder al portapapeles, podrás seleccionarlo y copiarlo a mano.
 
 ### ¿Dónde se guarda mi lista?
 
