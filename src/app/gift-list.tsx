@@ -33,6 +33,8 @@ import {
 export function GiftList() {
   const {
     clearList,
+    dismissDraft,
+    draft,
     failed,
     list,
     loading,
@@ -143,6 +145,26 @@ export function GiftList() {
     setAnnouncement("Limpiaste tu lista.");
   }, [clearList]);
 
+  const [recovering, setRecovering] = useState(false);
+  const recoverDraft = useCallback(async () => {
+    if (!draft || recovering) {
+      return;
+    }
+    setRecovering(true);
+    try {
+      if (!(await saveGift(draft))) {
+        dismissDraft(draft);
+      }
+    } finally {
+      setRecovering(false);
+    }
+  }, [dismissDraft, draft, recovering, saveGift]);
+  const discardDraft = useCallback(() => {
+    if (draft) {
+      dismissDraft(draft);
+    }
+  }, [dismissDraft, draft]);
+
   const changeOwner = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       saveOwner(event.target.value);
@@ -163,6 +185,32 @@ export function GiftList() {
           No se pudo guardar la lista en este navegador. Si recargas, puedes
           perder los cambios.
         </p>
+      )}
+      {!!draft && (
+        <div className="mb-4 max-w-lg rounded-2xl border border-destructive bg-card px-5 py-3 font-bold">
+          <p className="wrap-anywhere" role="alert">
+            La lista cambió en otra pestaña. Tu borrador «{draft.name}» se
+            perderá si recargas.
+          </p>
+          {full && <p>Libera un lugar para guardar el borrador.</p>}
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Button
+              disabled={full || recovering}
+              onClick={recoverDraft}
+              type="button"
+            >
+              Guardar como nuevo
+            </Button>
+            <Button
+              disabled={recovering}
+              onClick={discardDraft}
+              type="button"
+              variant="ghost"
+            >
+              Descartar borrador
+            </Button>
+          </div>
+        </div>
       )}
       <div className={empty ? "my-auto w-full pb-8" : "w-full"}>
         <section className={styles.letter}>
@@ -249,7 +297,7 @@ export function GiftList() {
           </p>
         )}
         <div className="mt-4 flex min-h-11 items-center justify-center gap-2">
-          {!failed && (
+          {!(failed || draft) && (
             <p className="flex items-center justify-center gap-2 font-semibold text-foreground/85 text-sm">
               <LockKeyhole aria-hidden="true" className="size-4 shrink-0" />
               Tu lista se guarda en este navegador.
@@ -258,7 +306,7 @@ export function GiftList() {
           <GiftListOptions
             addButton={addButton}
             onClear={clear}
-            showClearOption={Boolean(owner || !empty || removed)}
+            showClearOption={Boolean(owner || !empty || removed || draft)}
           />
         </div>
         {!empty && <GiftPreview gifts={gifts} owner={owner} />}

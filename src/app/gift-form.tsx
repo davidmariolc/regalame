@@ -11,6 +11,7 @@ import {
   type SubmitEvent,
   useCallback,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -36,6 +37,7 @@ const steps = [
   { art: "clasica", field: "store", title: "¿Dónde lo venden?" },
 ];
 
+const visibleCharacter = /[^\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}]/u;
 const nameLimit = 60;
 const storeLimit = 30;
 
@@ -173,7 +175,7 @@ function GuideActions({
 }
 
 function validateGift(visibleName: string, visibleStore: string, link: string) {
-  const hasName = Boolean(visibleName.trim());
+  const hasName = visibleCharacter.test(visibleName);
   const nameError =
     (!hasName && "Escribe el nombre del regalo.") ||
     (visibleName.trim().length > nameLimit &&
@@ -200,7 +202,8 @@ function GiftFields({
   onSave: (details: GiftDetails) => Promise<void>;
   saving: boolean;
 }) {
-  const [step, setStep] = useState(0);
+  const [position, setPosition] = useState({ field: steps[0].field, step: 0 });
+  const { step } = position;
   const last = step === steps.length - 1;
   const [description, setDescription] = useState(gift?.description ?? "");
   const form = useRef<HTMLFormElement>(null);
@@ -221,14 +224,14 @@ function GiftFields({
   const canSave = !(saving || photoBusy || imported.pending);
 
   const goTo = useCallback((index: number, field = steps[index].field) => {
-    setStep(index);
-    requestAnimationFrame(() => {
-      const input = form.current?.elements.namedItem(field);
-      if (input instanceof HTMLElement) {
-        input.focus();
-      }
-    });
+    setPosition({ field, step: index });
   }, []);
+  useLayoutEffect(() => {
+    const input = form.current?.elements.namedItem(position.field);
+    if (input instanceof HTMLElement) {
+      input.focus();
+    }
+  }, [position]);
   const back = useCallback(() => goTo(step - 1), [goTo, step]);
   const reviewLink = useCallback(() => goTo(2, "link"), [goTo]);
   const changeDescription = useCallback(

@@ -249,3 +249,195 @@ test("el PNG distingue los saltos de línea de los espacios", async ({
   const single = await copy(page, "Talla M Negro");
   expect(multiline.equals(single)).toBe(false);
 });
+
+async function abortNextWrite(page: Page) {
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = function abortWrite(...args) {
+      const request = put.apply(this, args);
+      IDBObjectStore.prototype.put = put;
+      this.transaction.abort();
+      return request;
+    };
+  });
+}
+
+test("conserva una edición pendiente en conflicto al guardar otro regalo", async ({
+  page,
+}) => {
+  await add(page, "Libro");
+  const other = await secondTab(page);
+  await button(page, "Editar Libro").click();
+  await page.getByLabel("Nombre del regalo").fill("Mi edición local");
+  await abortNextWrite(page);
+  await button(page, "Guardar cambios").click();
+  await expect(
+    page.getByText("No se pudo guardar", { exact: false })
+  ).toBeVisible();
+  await button(other, "Editar Libro").click();
+  await other.getByLabel("Nombre del regalo").fill("Edición de B");
+  await button(other, "Guardar cambios").click();
+  await expect(button(other, "Editar Edición de B")).toBeVisible();
+  await add(page, "Segundo regalo");
+  await expect(
+    page.getByText("Mi edición local", { exact: false })
+  ).toBeVisible();
+  await expect(button(page, "Editar Edición de B")).toBeVisible();
+  await button(page, "Guardar como nuevo").click();
+  await expect(button(page, "Editar Mi edición local")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("listitem").getByRole("heading")).toHaveText([
+    "Edición de B",
+    "Segundo regalo",
+    "Mi edición local",
+  ]);
+});
+
+test("limpiar desde otra pestaña invalida la firma pendiente", async ({
+  page,
+}) => {
+  await add(page, "Libro");
+  const other = await secondTab(page);
+  await abortNextWrite(page);
+  await page.getByLabel("Tu nombre").fill("Nombre local");
+  await expect(
+    page.getByText("No se pudo guardar", { exact: false })
+  ).toBeVisible();
+  await button(other, "Opciones de la lista").click();
+  await other.getByRole("menuitem").click();
+  await button(other, "Limpiar mi lista").click();
+  await expect(button(other, "Anotar mi primer regalo")).toBeVisible();
+  await expect(page.getByLabel("Tu nombre")).toBeEmpty();
+  await other.getByLabel("Tu nombre").fill("Nombre B");
+  await add(page, "Nueva lista");
+  await button(page, "Ver mi lista de regalos").click();
+  await expect(page.getByRole("dialog")).toContainText("Con cariño, Nombre B");
+});
+
+test("respeta el foco elegido al entrar al paso de compra", async ({
+  page,
+}) => {
+  await addGiftButton(page).click();
+  await page.getByLabel("Nombre del regalo").fill("Abrigo");
+  await nextStep(page);
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const link = document.querySelector<HTMLInputElement>("input[name=link]");
+      if (link) {
+        observer.disconnect();
+        link.focus();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await nextStep(page);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+  );
+  await page.keyboard.insertText("https://ejemplo.com/abrigo");
+  await expect(page.getByLabel("Enlace de compra")).toHaveValue(
+    "https://ejemplo.com/abrigo"
+  );
+  await expect(page.getByLabel("Tienda")).toBeEmpty();
+});
+
+test("permite desplazar la vista ampliada con teclado", async ({ page }) => {
+  await add(page, "Libro");
+  await button(page, "Ver mi lista de regalos").click();
+  await button(page, "Ampliar vista previa").press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  const viewport = page.getByRole("region", { name: "Página desplazable" });
+  await expect(viewport).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => viewport.evaluate((el) => el.scrollLeft + el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Ampliar vista previa")).toBeFocused();
+});
+
+test("mantiene una descripción de treinta líneas dentro de la tarjeta", async ({
+  page,
+}) => {
+  await page.getByLabel("Tu nombre").fill("M".repeat(30));
+  await addGiftButton(page).click();
+  await page.getByLabel("Nombre del regalo").fill("W".repeat(60));
+  await nextStep(page);
+  await page.getByLabel("Descripción").fill(`1${"\n".repeat(98)}2`);
+  await nextStep(page);
+  await page.getByLabel("Tienda").fill("X".repeat(30));
+  await button(page, "Guardar regalo").click();
+  for (const name of ["Dos", "Tres", "Cuatro", "Cinco"]) {
+    // biome-ignore lint/performance/noAwaitInLoops: El formulario se abre una vez por regalo.
+    await add(page, name);
+  }
+  await addGiftButton(page).click();
+  await page.getByLabel("Nombre del regalo").fill("Colores");
+  await nextStep(page);
+  const text = Array.from({ length: 30 }, (_, i) => String(i + 1)).join("\n");
+  await page.getByLabel("Descripción").fill(text);
+  await button(page, "Guardar ahora").click();
+  await button(page, "Ver mi lista de regalos").click();
+  await download(page);
+  const cards = page.getByRole("dialog").getByRole("listitem");
+  await expect(cards.last().locator("p")).toHaveText(text);
+  const overflow = await cards.evaluateAll((items) =>
+    items.flatMap((card) => {
+      const bounds = card.getBoundingClientRect();
+      return Array.from(card.querySelectorAll("p"), (paragraph) => {
+        const range = document.createRange();
+        range.selectNodeContents(paragraph);
+        const letters = range.getBoundingClientRect();
+        return Math.max(
+          letters.bottom - bounds.bottom,
+          letters.right - bounds.right
+        );
+      });
+    })
+  );
+  expect(Math.max(...overflow)).toBeLessThanOrEqual(0);
+});
+
+test("al reintentar la copia recupera también las imágenes visibles", async ({
+  page,
+}) => {
+  await add(page, "Libro");
+  await page.context().setOffline(true);
+  await button(page, "Ver mi lista de regalos").click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.getByRole("alert")).toContainText("No se pudo preparar");
+  await page.context().setOffline(false);
+  await button(page, "Compartir Mi lista").click();
+  await download(page);
+  await expect
+    .poll(() =>
+      preview
+        .locator("img")
+        .evaluateAll(
+          (images) =>
+            images.filter(
+              (i) => i instanceof HTMLImageElement && !i.naturalWidth
+            ).length
+        )
+    )
+    .toBe(0);
+});
+
+test("rechaza un nombre compuesto solo por caracteres invisibles", async ({
+  page,
+}) => {
+  await addGiftButton(page).click();
+  const name = page.getByLabel("Nombre del regalo");
+  await name.fill("\u200b");
+  await button(page, "Guardar ahora").click();
+  await expect(name).toHaveAccessibleDescription(
+    "Escribe el nombre del regalo."
+  );
+  await name.fill("👩‍💻");
+  await button(page, "Guardar ahora").click();
+  await expect(button(page, "Editar 👩‍💻")).toBeVisible();
+});

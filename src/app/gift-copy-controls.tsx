@@ -50,15 +50,18 @@ const confetti = Array.from({ length: 20 }, (_, index) => ({
 }));
 
 export function GiftCopyControls({
+  attempt,
+  onRetry,
   gifts,
   owner,
   template,
 }: {
+  attempt: number;
+  onRetry: () => void;
   gifts: Gift[];
   owner: string;
   template: Template;
 }) {
-  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<CopyState | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const preparation = useMemo(
@@ -122,7 +125,7 @@ export function GiftCopyControls({
 
   const deliver = useCallback(async () => {
     if (copy?.status === "failed") {
-      setAttempt((previousAttempt) => previousAttempt + 1);
+      onRetry();
       return;
     }
     if (copy?.status !== "ready" || copy.delivery === "sharing") {
@@ -156,7 +159,7 @@ export function GiftCopyControls({
         ? { ...copy, delivery: result }
         : latest
     );
-  }, [copy, downloading, preparation]);
+  }, [copy, downloading, onRetry, preparation]);
 
   const page = copy?.status === "working" ? copy.page : 0;
   const total = preparation.pages.length;

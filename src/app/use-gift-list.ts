@@ -58,9 +58,15 @@ interface List {
 
 type GiftUpdate = (gifts: Gift[], clearVersion: number) => Gift[];
 
+interface PendingChange {
+  draftId?: string;
+  update: GiftUpdate;
+}
+
 interface GiftWrite {
   before: Gift[];
   clearVersion: number;
+  conflicts?: Set<string>;
   gifts: Gift[];
   owner?: string;
 }
@@ -100,7 +106,7 @@ function readList(db: IDBDatabase) {
 // La lectura y la escritura comparten transacción para conservar los cambios de otras pestañas.
 function writeGifts(
   db: IDBDatabase,
-  pending: GiftUpdate[],
+  pending: PendingChange[],
   previousVersion: number,
   update: GiftUpdate
 ) {
@@ -116,16 +122,21 @@ function writeGifts(
     version.onsuccess = () => {
       const clearVersion = version.result ?? 0;
       let before: Gift[] = saved.result ?? [];
+      const conflicts = new Set<string>();
       // Una limpieza invalida los cambios pendientes sobre la lista anterior.
       if (clearVersion === previousVersion) {
-        before = pending.reduce(
-          (gifts, change) => change(gifts, clearVersion),
-          before
-        );
+        for (const change of pending) {
+          const next = change.update(before, clearVersion);
+          if (change.draftId && next === before) {
+            conflicts.add(change.draftId);
+          }
+          before = next;
+        }
       }
       result = {
         before,
         clearVersion,
+        conflicts,
         gifts: update(before, clearVersion),
         owner: owner.result ?? "",
       };
@@ -158,7 +169,8 @@ export function useGiftList() {
   const [list, setList] = useState<List | null>(null);
   const visibleGifts = useRef<Gift[]>([]);
   const version = useRef(0);
-  const pending = useRef<GiftUpdate[]>([]);
+  const pending = useRef<PendingChange[]>([]);
+  const [drafts, setDrafts] = useState<Gift[]>([]);
   const writes = useRef(Promise.resolve());
   const channel = useRef<BroadcastChannel | null>(null);
   const ownerDraft = useRef<{ value: string } | null>(null);
@@ -200,7 +212,11 @@ export function useGiftList() {
       }
       try {
         const transaction = database.transaction(store, "readwrite");
-        transaction.onabort = () => setOwnerFailed(true);
+        transaction.onabort = () => {
+          if (ownerDraft.current === draft) {
+            setOwnerFailed(true);
+          }
+        };
         transaction.oncomplete = () => {
           if (ownerDraft.current === draft) {
             ownerDraft.current = null;
@@ -226,6 +242,18 @@ export function useGiftList() {
     return write;
   }, []);
 
+  const acceptClearVersion = useCallback((next: number) => {
+    if (version.current === next) {
+      return;
+    }
+    version.current = next;
+    pending.current = [];
+    ownerDraft.current = null;
+    setDrafts([]);
+    setOwnerFailed(false);
+    setGiftsFailed(false);
+  }, []);
+
   useEffect(() => {
     if (!database || typeof BroadcastChannel === "undefined") {
       return;
@@ -238,11 +266,7 @@ export function useGiftList() {
         if (channel.current !== updates) {
           return;
         }
-        if (version.current !== saved.clearVersion) {
-          pending.current = [];
-          setGiftsFailed(false);
-          version.current = saved.clearVersion;
-        }
+        acceptClearVersion(saved.clearVersion);
         if (!pending.current.length) {
           visibleGifts.current = saved.gifts;
         }
@@ -256,10 +280,10 @@ export function useGiftList() {
       updates.close();
       channel.current = null;
     };
-  }, [database, enqueue]);
+  }, [acceptClearVersion, database, enqueue]);
 
   const changeGifts = useCallback(
-    (update: GiftUpdate) =>
+    (update: GiftUpdate, draftId?: string) =>
       enqueue(async () => {
         let result: GiftWrite | undefined;
         if (database) {
@@ -270,10 +294,20 @@ export function useGiftList() {
               version.current,
               update
             );
+            acceptClearVersion(result.clearVersion);
+            const { conflicts } = result;
+            if (conflicts?.size) {
+              // Recuperar la última versión local, incluso tras varias ediciones sin guardar.
+              const lost = visibleGifts.current.filter((gift) =>
+                conflicts.has(gift.id)
+              );
+              setDrafts((current) => [...current, ...lost]);
+            }
             pending.current = [];
             setGiftsFailed(false);
+            channel.current?.postMessage("gifts");
           } catch {
-            pending.current.push(update);
+            pending.current.push({ draftId, update });
             setGiftsFailed(true);
           }
         }
@@ -283,8 +317,7 @@ export function useGiftList() {
           clearVersion: version.current,
           gifts: update(before, version.current),
         };
-        const { clearVersion, gifts } = result;
-        version.current = clearVersion;
+        const { gifts } = result;
         visibleGifts.current = gifts;
         const owner = ownerDraft.current?.value ?? result.owner;
         setList(
@@ -292,14 +325,15 @@ export function useGiftList() {
         );
         return result;
       }),
-    [database, enqueue]
+    [acceptClearVersion, database, enqueue]
   );
 
   const saveGift = useCallback<SaveGift>(
     async (details, original) => {
       if (original) {
-        const { before, gifts } = await changeGifts((current) =>
-          editGift(current, original, details)
+        const { before, gifts } = await changeGifts(
+          (current) => editGift(current, original, details),
+          original.id
         );
         if (gifts === before) {
           return before.some(({ id }) => id === original.id)
@@ -312,8 +346,10 @@ export function useGiftList() {
         ...details,
         id: crypto.getRandomValues(new Uint32Array(4)).join("-"),
       };
-      const { before, gifts } = await changeGifts((current) =>
-        current.length < giftLimit ? [...current, added] : current
+      const { before, gifts } = await changeGifts(
+        (current) =>
+          current.length < giftLimit ? [...current, added] : current,
+        added.id
       );
       return before === gifts ? "full" : undefined;
     },
@@ -390,25 +426,27 @@ export function useGiftList() {
       enqueue(async () => {
         const connection = database ?? (await openDatabase());
         try {
-          version.current = await clearSavedList(connection);
+          acceptClearVersion(await clearSavedList(connection));
         } finally {
           if (!database) {
             connection.close();
           }
         }
-        pending.current = [];
         visibleGifts.current = [];
-        setGiftsFailed(false);
-        setOwnerFailed(false);
-        ownerDraft.current = null;
         setList(emptyList);
         channel.current?.postMessage("clear");
       }),
-    [database, enqueue]
+    [acceptClearVersion, database, enqueue]
   );
+
+  const dismissDraft = useCallback((draft: Gift) => {
+    setDrafts((current) => current.filter((item) => item !== draft));
+  }, []);
 
   return {
     clearList,
+    dismissDraft,
+    draft: drafts[0],
     failed: (!!list && !database) || ownerFailed || giftsFailed,
     list: list ?? emptyList,
     loading: !list,

@@ -38,6 +38,9 @@ export function GiftPreview({
   const [page, setPage] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const scrollArea = useRef<HTMLElement>(null);
+  const zoomButton = useRef<HTMLButtonElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
   const pages = paginateGifts(gifts);
   const total = pages.length;
   const current = Math.min(page, total - 1);
@@ -68,6 +71,7 @@ export function GiftPreview({
     (event: KeyboardEvent) => {
       if (expanded) {
         event.preventDefault();
+        zoomButton.current?.focus();
         toggleZoom();
       }
     },
@@ -121,9 +125,11 @@ export function GiftPreview({
             aria-label="Página desplazable"
             className={styles.viewport}
             ref={scrollArea}
+            tabIndex={expanded ? 0 : undefined}
           >
             <GiftCopyPage
               gifts={pages[current]}
+              key={attempt}
               number={current + 1}
               owner={owner}
               template={template}
@@ -135,6 +141,7 @@ export function GiftPreview({
               aria-label={expanded ? "Reducir vista" : "Ampliar vista previa"}
               className={styles.zoom}
               onClick={toggleZoom}
+              ref={zoomButton}
               title={expanded ? "Reducir vista" : "Ampliar vista previa"}
               type="button"
             >
@@ -188,6 +195,7 @@ export function GiftPreview({
               <Image
                 alt=""
                 height={72}
+                key={attempt}
                 src={`/plantillas/${option.id}.webp`}
                 width={72}
               />
@@ -205,7 +213,13 @@ export function GiftPreview({
             </button>
           ))}
         </fieldset>
-        <GiftCopyControls gifts={gifts} owner={owner} template={template} />
+        <GiftCopyControls
+          attempt={attempt}
+          gifts={gifts}
+          onRetry={retry}
+          owner={owner}
+          template={template}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -69,7 +69,7 @@ function paintText(
   context.letterSpacing =
     style.letterSpacing === "normal" ? "0px" : style.letterSpacing;
   const range = document.createRange();
-  const lines = new Map<number, { content: string; left: number }>();
+  const lines: { content: string; left: number; top: number }[] = [];
   let offset = 0;
 
   // Measure the browser's actual line breaks, including overflow-wrap in dense cards.
@@ -82,15 +82,16 @@ function paintText(
     if (!(bounds.height && (bounds.width || character.trim()))) {
       continue;
     }
-    const line = lines.get(bounds.top);
-    if (line) {
+    // Dos columnas pueden compartir coordenada vertical. Agrupar solo los caracteres consecutivos.
+    const line = lines.at(-1);
+    if (line && line.top === bounds.top) {
       line.content += character;
       line.left = Math.min(line.left, bounds.left);
     } else {
-      lines.set(bounds.top, { content: character, left: bounds.left });
+      lines.push({ content: character, left: bounds.left, top: bounds.top });
     }
   }
-  for (const [top, { content, left }] of lines) {
+  for (const { top, content, left } of lines) {
     const { fontBoundingBoxAscent } = context.measureText(content);
     context.fillText(content, left, top + fontBoundingBoxAscent);
   }
