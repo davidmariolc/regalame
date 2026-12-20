@@ -208,8 +208,13 @@ test("el registro manual y la edición guardan enlaces sin consultar servicios",
 }) => {
   await page.goto("/");
   const requests: string[] = [];
+  const buttonAudio = new URL("/sounds/uhk-soft.mp3", page.url()).href;
   await page.route("**/*", (route) => {
     const request = route.request();
+    // La aplicación precarga este archivo local al hidratarse.
+    if (request.method() === "GET" && request.url() === buttonAudio) {
+      return route.continue();
+    }
     if (["fetch", "xhr"].includes(request.resourceType())) {
       requests.push(request.url());
       return route.abort();
