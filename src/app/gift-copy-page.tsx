@@ -53,12 +53,21 @@ export function paginateGifts(gifts: Gift[]) {
 export function fitGiftText(slot: HTMLElement) {
   // Fit the longest names and descriptions inside the fixed 4:5 page.
   slot.style.removeProperty("--type-scale");
+  slot.style.removeProperty("--description-columns");
   for (
     let percent = 95;
     slot.scrollHeight > slot.clientHeight && percent >= 40;
     percent -= 5
   ) {
     slot.style.setProperty("--type-scale", String(percent / 100));
+  }
+  // Con 100 caracteres puede haber hasta 99 líneas. En una tarjeta densa caben unas cinco por columna.
+  for (
+    let columns = 2;
+    slot.scrollHeight > slot.clientHeight && columns <= 20;
+    columns += 1
+  ) {
+    slot.style.setProperty("--description-columns", String(columns));
   }
 }
 

@@ -197,6 +197,8 @@
   font-weight: 650;
   line-height: 1.13;
   white-space: pre-line;
+  column-count: var(--description-columns, auto);
+  column-gap: 0.5em;
 }
 
 .giftStore {
@@ -436,6 +438,10 @@
 .delivery {
   padding: 0 var(--side-padding) 26px;
   text-wrap: pretty;
+}
+.viewport:focus-visible {
+  outline: 3px solid var(--color-foreground);
+  outline-offset: -3px;
 }
 .preview button:focus-visible {
   outline: 3px solid #bf8623;
