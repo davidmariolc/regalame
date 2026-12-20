@@ -6,6 +6,7 @@
   background:
     radial-gradient(#42785919 1px, transparent 1.3px) 0 0 / 16px 16px,
     #e1efe3;
+  isolation: isolate;
 }
 
 .letter {

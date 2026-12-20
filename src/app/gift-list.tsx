@@ -254,7 +254,7 @@ export function GiftList() {
               </Button>
             </GiftForm>
             <Button
-              className={`${styles.toggle} font-extrabold text-[15px] transition-transform hover:bg-transparent has-[>svg]:px-0 motion-safe:active:scale-[0.97] motion-safe:hover:-translate-y-0.5`}
+              className={`${styles.toggle} font-extrabold text-[15px] transition-transform hover:bg-transparent motion-safe:active:scale-[0.97] motion-safe:hover:-translate-y-0.5`}
               disabled={loading || full}
               onClick={toggleLink}
               type="button"

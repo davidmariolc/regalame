@@ -2,6 +2,7 @@ import Image from "next/image";
 import styles from "./gift-letter.module.css";
 import { GiftList } from "./gift-list";
 import { HowItWorks } from "./how-it-works";
+import { MusicButton } from "./music-button";
 
 export default function Home() {
   return (
@@ -17,7 +18,10 @@ export default function Home() {
           />
           Regálame
         </div>
-        <HowItWorks />
+        <div className="flex items-center">
+          <MusicButton />
+          <HowItWorks />
+        </div>
       </header>
       <GiftList />
     </div>

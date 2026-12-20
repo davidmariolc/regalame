@@ -10,16 +10,26 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { AmbientSnow } from "./ambient-snow";
+import { useButtonSounds } from "./use-button-sounds";
+import { useCheckboxPreference } from "./use-checkbox-preference";
 import { giftLimit } from "./use-gift-list";
+import { useReducedMotion } from "./use-reduced-motion";
 
 export function HowItWorks() {
+  const { changeSound, enabled } = useButtonSounds();
+  const reducedMotion = useReducedMotion();
+  const snow = useCheckboxPreference("regalame:snow", true);
+  const showSnow = snow.checked && !reducedMotion;
+
   return (
     <Dialog>
+      {!!showSnow && <AmbientSnow />}
       <MotionConfig reducedMotion="user">
         <DialogTrigger asChild>
           <Button
             asChild
-            className="h-11 rounded-full font-extrabold text-[clamp(13px,2.1vw,16px)] transition-colors hover:bg-transparent has-[>svg]:px-0"
+            className="h-11 rounded-full font-extrabold text-[clamp(13px,2.1vw,16px)] transition-colors hover:bg-transparent"
             variant="ghost"
           >
             <motion.button
@@ -27,7 +37,7 @@ export function HowItWorks() {
               whileHover={{ y: -2 }}
               whileTap={{ scale: 0.97 }}
             >
-              <CircleHelp aria-hidden="true" />
+              <CircleHelp aria-hidden="true" className="max-[350px]:hidden" />
               Cómo funciona
             </motion.button>
           </Button>
@@ -53,6 +63,36 @@ export function HowItWorks() {
             cualquiera de ellos.
           </li>
         </ol>
+        <div className="border-t pt-2 font-bold">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3">
+            <input
+              checked={enabled}
+              className="size-5 accent-secondary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+              onChange={changeSound}
+              type="checkbox"
+            />
+            Sonidos de los botones
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 has-disabled:cursor-default">
+            <input
+              aria-describedby={reducedMotion ? "snow-motion" : undefined}
+              checked={showSnow}
+              className="size-5 accent-secondary focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+              disabled={reducedMotion}
+              onChange={snow.onChange}
+              type="checkbox"
+            />
+            Mostrar nieve
+          </label>
+          {!!reducedMotion && (
+            <p
+              className="pl-8 font-semibold text-muted-foreground text-sm"
+              id="snow-motion"
+            >
+              La nieve está en pausa porque tu dispositivo reduce el movimiento.
+            </p>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
